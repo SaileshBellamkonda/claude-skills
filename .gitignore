@@ -1,0 +1,122 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*:Zone.Identifier
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+.history/
+
+# AI editors (Cursor, Windsurf, Trae, Kiro)
+.cursor/
+.windsurf/
+.trae/
+.kiro/
+
+# JetBrains (IntelliJ IDEA, PyCharm, WebStorm, Rider, etc.)
+.idea/
+*.iml
+*.ipr
+*.iws
+.fleet/
+
+# Android Studio
+.gradle/
+local.properties
+captures/
+
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Eclipse
+.metadata/
+.settings/
+.project
+.classpath
+.loadpath
+.recommenders/
+
+# NetBeans
+nbproject/private/
+nbbuild/
+nbdist/
+.nb-gradle/
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+DerivedData/
+
+# Zed and Nova
+.zed/
+.nova/
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim and Neovim
+*.swp
+*.swo
+*.swn
+Session.vim
+.netrwhist
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# Qt Creator
+*.pro.user*
+CMakeLists.txt.user*
+
+# RStudio
+.Rproj.user/
+.Rhistory
+.RData
+
+# Spyder and Jupyter
+.spyderproject
+.spyproject/
+.ipynb_checkpoints/
+
+# Claude Code local files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs and temporary files
+*.log
+tmp/
+
+# Keep folders with these names inside skills (e.g. skills/build, assets/templates/root/build)
+!**/skills/**/build/
+!**/skills/**/dist/
+!**/skills/**/captures/
+!**/skills/**/tmp/

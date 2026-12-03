@@ -1,0 +1,9 @@
+<!-- log.md.template - the dated, append-only plan log, newest entry at the bottom. Copy, drop .template, rename. -->
+# Log - {{PLAN_TITLE}}
+
+Dated and append-only; newest at the bottom. One entry per working session or event: what changed, what was decided,
+what is next. Never edit an old entry; add a new one.
+
+## {{DATE}} — plan created
+
+- Scaffolded with plan.py {{PLAN_TOOL_VERSION}}; the first group is the setup group.

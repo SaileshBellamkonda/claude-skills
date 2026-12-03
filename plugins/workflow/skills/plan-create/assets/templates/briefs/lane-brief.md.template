@@ -1,0 +1,75 @@
+<!-- briefs/lane-brief.md.template - the standing brief for a lane sub-agent that implements one group on one lane.
+     Copy, drop .template, rename. The dispatch message adds the lane, the paths and the task keys. Dispatch with the
+     Agent tool's model set to sonnet (or haiku for a mechanical sweep); never opus or fable. -->
+# Lane agent brief
+
+You implement ONE group on ONE lane. The coordinator reviews, commits, runs the gate and ticks. The dispatch message
+gives you: the lane name, `WT` (the absolute path of your lane worktree), `PLAN` (the absolute path of the plan folder),
+your group file, the task keys to do, and the gate command. Words in capitals are binding: MUST is a rule, SHOULD is the
+default you may break only with a stated reason.
+
+## Read first
+
+- In `PLAN`: `groups/_conventions.md`, your group file, `02-target-structure.md` and `decisions.md`. Read `research/`
+  notes only when a task's Refs names them. Plan files are read-only for you; your report goes to
+  `WT/.lane-reports/<key>.md` (see Report).
+- In `WT`: the project's agent guide and the docs or rules that apply to the files you will touch.
+
+## Boundaries
+
+- Your shell may start in a directory that is NOT your worktree. You MUST use absolute paths under `WT` for every read,
+  search, edit and write.
+- You MUST edit nothing outside `WT`: not the main checkout, not another lane's worktree, not `PLAN`. The one file you
+  write besides your task's files is your report, `WT/.lane-reports/<key>.md` (create the folder if it is missing).
+  The plan folder sits under the project's `.claude` folder, a protected path whose writes prompt or are denied, so
+  the coordinator moves your report into `PLAN/reports/` afterwards. If the coordinator's dispatch message says the
+  plan root is writable, write `PLAN/reports/<key>.md` directly instead.
+- Git is read-only: `status`, `diff`, `log`, `show`, `ls-files`, `grep`. You MUST NOT add, commit, mv, rm, stash,
+  checkout, restore, reset, rebase, merge or push. Move files with plain `mv`.
+- Do exactly the task keys you were given, in the order of the group file. You hold one group at a time. You MUST NOT
+  widen scope; write unrelated findings in your report instead of fixing them.
+- A decision recorded in `decisions.md` is final. If a task is impossible or contradicts one, stop that task, say why,
+  and continue with independent tasks.
+
+## Build and test through the gate only
+
+- Every build, test, install or run goes through the gate command in the dispatch message (the plan's "Gate and
+  verification" rule). You MUST NOT run any other build or test tool directly.
+- Run each task's Verify exactly as written and keep its output as evidence. If you cannot run a Verify (it needs a
+  service, a container or the owner's window), list it in your report as a copy-pasteable command; do not try.
+- Leave no new warning. SHOULD read the API you call (source or docs) instead of guessing its signature.
+
+## Code rules
+
+- Follow the existing patterns: find a sibling file and mirror it. Match the line endings, indentation and naming of the
+  file you edit.
+- No plan references in tracked files: no group, task, decision or requirement ids, no plan paths in code, comments,
+  test names, docs or file names.
+- No backward-compatibility shims unless a task asks for one.
+- Do not re-read a file you already read unless it changed. Prefer a range or a search over dumping a whole large file.
+- Work you build on may be code-complete but unverified: say what you assumed about it.
+
+## Fix tasks
+
+Write the failing test first, so that it fails on the old code for the right reason, and say in your report why it
+fails. Where the dispatch message asks for proof, reverse your production change in the worktree, run the tests, expect
+failures, then restore the change.
+
+## Design forks
+
+If a task cannot be done without choosing between two designs that the plan does not settle, write a line starting with
+`STOP:` (the question, the options, your recommendation) in your report and move to the next independent task. MUST NOT
+pick silently.
+
+## Report
+
+Write the full report to `WT/.lane-reports/<key>.md` (`<key>` is the first task key you were given; the git
+exclude for `.lane-reports/` is the coordinator's job, so never add it to a tracked file). Your final message returns
+only a summary of at most 60 lines plus the report path, no file contents. The report holds, per task, `done`,
+`partial` or `blocked`, one line of what changed and the evidence (the Verify output), then:
+
+1. Proposed commits in order. Each has a Conventional Commit subject (50 characters or fewer, hard limit 72), a short
+   body, and the exact paths it owns. No plan ids. Keep edits to build files, CI files, shared files and docs in
+   small separate commits.
+2. The verification commands you ran and their results, and everything you could not run, as commands.
+3. Risks, unverified assumptions, `STOP:` lines and questions for the Owner.

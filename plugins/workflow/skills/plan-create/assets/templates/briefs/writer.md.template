@@ -1,0 +1,44 @@
+<!-- briefs/writer.md.template - brief for a writer sub-agent that drafts a batch of group files on disjoint files.
+     Copy, drop .template, rename; fill every <placeholder>. Dispatch with the Agent tool's model set to sonnet (or
+     haiku for a mechanical sweep); never opus or fable. -->
+# Writer brief: groups <list of keys>
+
+Objective: write the group files <list of files> in the plan's task format, so that `plan.py validate` reports no error
+for them.
+
+## Inputs
+
+- The outline: <groups, titles, Needs, Worktree, task summaries, Traces>.
+- Read first: `<plan>/groups/_conventions.md` (the format, the chain rule, the Verify grammar), `02-target-structure.md`
+  (requirements and design) and `decisions.md` (ids you may trace).
+- Layout: the coordinator pastes the group layout from the skill's group template under "Group layout" below (the
+  template file is not in the plan folder); follow it.
+- Real paths: check every `Paths` entry against the repository; mark files a task creates with `new:`.
+
+## Boundaries
+
+- Write only the files named above, into `<scratch>/groups/` (`<scratch>` is the folder the coordinator names, outside
+  the project's `.claude` folder, a protected path). The coordinator moves them into the plan's `groups/` folder and
+  validates. MUST NOT touch the README, other groups, decisions or any repository file.
+- Fill every `{{FILL_...}}` token of the layout; none may remain in a file you return. Before predicting a count in a
+  Verify, use the gate result the coordinator gives you; if none was given, use `→ expect: exit 0` or `manual:`.
+- Each task is Size S or M, names its predecessor in Deps, has an executable Verify (a backticked command and
+  `→ expect:` result) or an explicit `manual:` check, and traces at least one id.
+- Groups that run in parallel MUST NOT share a `Paths` entry; if they must, say so in your return and do not invent a
+  shared-files entry.
+- Never re-read a file you already read unless it changed.
+
+## Group layout
+
+```text
+<paste groups/group.md.template here>
+```
+
+## Output files
+
+The group files above, one per group, in `<scratch>/groups/`, plus nothing else.
+
+## Return
+
+At most 20 lines: files written, task counts, anything you could not decide (a design fork, a missing path), and the
+exact `plan.py validate` command for the coordinator to run. No file contents.

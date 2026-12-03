@@ -1,0 +1,37 @@
+<!-- briefs/premortem.md.template - brief for a pre-mortem agent that imagines the plan failed and proposes each group's
+     Risk and Rollback text for the coordinator to write. Copy, drop .template, rename; fill every <placeholder>.
+     Dispatch with the Agent tool's model set to sonnet; never opus or fable. -->
+# Pre-mortem brief: plan <slug>
+
+Objective: assume the plan failed six weeks from now. Say why for each group, and how to undo it. You return the text;
+the coordinator records it in the group headers and `decisions.md`.
+
+## Inputs
+
+- The plan folder: `<plan>` (README, `02-target-structure.md`, `decisions.md`, every group file).
+- The Owner's request (verbatim): <quote>
+
+## Method
+
+For each group, write the most likely way it fails (a wrong assumption, a missed dependency, an unsafe change, an
+environment gap) and the concrete rollback (what to revert, in what order, with which command), in one line each.
+Prefer specific causes over generic ones. Propose a plan-wide risk as a candidate `RK<n>` entry (next free id) only
+when it belongs to no single group.
+
+## Boundaries
+
+- Read-only on the plan. Write only your report file, into `<scratch>` (the folder the coordinator names, outside the
+  project's `.claude` folder, a protected path). You MUST NOT edit `decisions.md`, a group file or any
+  other plan file: only the coordinator edits plan bookkeeping.
+- Each Risk and Rollback text is plain text of at most about 200 characters; never the dash placeholder.
+- Never re-read a file you already read unless it changed.
+
+## Output file
+
+`<scratch>/premortem-<YYYY-MM-DD>.md` (the coordinator moves it to `<plan>/reports/`): per group, a `Risk:` line and a
+`Rollback:` line ready to paste into the group header, then any candidate `RK<n>` entries (the plan-wide risks), then
+the reasoning.
+
+## Return
+
+At most 30 lines: the three riskiest groups and why, the report path, and anything the Owner must decide.

@@ -1,0 +1,56 @@
+<!-- 02-target-structure.md.template - the design source of truth: goals, design, requirements in EARS form, the
+     contracts-first note and the future-roots block. Copy, drop .template, rename. -->
+# Target structure - {{PLAN_TITLE}}
+
+This file is the design source of truth. When it disagrees with a research note or a report, this file and
+`decisions.md` win.
+
+## Goals and non-goals
+
+<!-- Write two bullets: "Goal:" the end state in one or two sentences, and "Non-goal:" what this plan deliberately
+     does not do. -->
+{{FILL_GOALS_AND_NON_GOALS}}
+
+## Design
+
+<!-- Describe the target in the smallest useful detail: the components, who owns what, the data flow, the public
+     surface. Use diagrams only where prose would be longer. Name every path a task will create or change. -->
+{{FILL_DESIGN}}
+
+### Contracts
+
+<!-- List the interfaces, schemas and shared types that more than one group depends on. Each gets a home path and an
+     owner. Write "None." when no group shares a contract. -->
+{{FILL_CONTRACTS}}
+
+## Requirements
+
+Each requirement is one line in EARS form, with an id that is never renumbered or reused:
+
+```text
+- **R1** — THE <system> SHALL <response>.                                  (ubiquitous)
+- **R2** — WHEN <trigger> THE <system> SHALL <response>.                   (event-driven)
+- **R3** — WHILE <state> THE <system> SHALL <response>.                    (state-driven)
+- **R4** — IF <unwanted condition> THEN THE <system> SHALL <response>.     (unwanted behaviour)
+- **R5** — WHERE <feature is present> THE <system> SHALL <response>.       (optional feature)
+```
+
+<!-- Replace the next line with the real requirements, one R<n> line each, with an em dash after the id as plan.py
+     expects. Every requirement needs at least one task that traces it; plan.py validate warns about the ones nobody
+     traces. -->
+{{FILL_REQUIREMENTS}}
+
+## Contracts first
+
+Groups that implement against a contract wait for the group that defines it. Put the contracts (interfaces, schemas,
+shared types, test doubles) in the first wave, owned by the coordinator, so every later group builds against a fixed
+surface and groups of the same wave never edit the same file.
+
+## Future roots
+
+Paths that do not exist yet but that tasks may name in `Paths` without `new:` (for example a folder created by an
+earlier group). One backticked glob per line.
+
+<!-- future-roots:begin -->
+<!-- one backticked glob per line, for example: - `src/export/**` -->
+<!-- future-roots:end -->

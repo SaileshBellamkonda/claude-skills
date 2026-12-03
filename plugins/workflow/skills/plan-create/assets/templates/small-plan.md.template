@@ -1,0 +1,45 @@
+<!-- small-plan.md.template - a single-file plan for a small change: one group in the standard task format.
+     Copy, drop .template, rename to <plans folder>/<slug>.md; `plan.py new --small` fills Gnnn with the first key. -->
+# Gnnn — {{PLAN_TITLE}}
+Name: {{PLAN_TITLE}}
+Goal: {{FILL_GOAL}}
+Needs: —
+Wave: 1
+Worktree: coordinator
+Base: —
+Status: todo      Commit: —
+User gate: —
+Conventions: —
+Priority: core
+Risk: —
+Rollback: —
+
+## Context
+
+<!-- Say why this change is needed, in a few lines. -->
+{{FILL_CONTEXT}}
+
+Created {{DATE}} (plan `{{PLAN_SLUG}}`). This file is a git-ignored working record; nothing committed may cite it.
+Check it with `plan.py validate --file <this file>`.
+
+## Tasks
+
+- [ ] **Gnnn.1** — Make the change
+  Objective: {{FILL_OBJECTIVE}}
+  Traces: —
+  Deps: —
+  Owner: agent:implementer
+  Size: S
+  Paths: —
+  Accept: The change does what the Objective says and nothing else changed.
+  Verify: manual: run the project's gate and check the change by hand.
+
+- [ ] **Gnnn.2** — Verify the change
+  Objective: The project's gate is green on the finished change.
+  Traces: —
+  Deps: Gnnn.1 (predecessor)
+  Owner: coordinator
+  Size: S
+  Paths: —
+  Accept: The gate passes with no new warning.
+  Verify: manual: run the project's gate and read its summary.

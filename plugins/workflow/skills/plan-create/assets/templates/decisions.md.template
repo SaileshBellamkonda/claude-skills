@@ -1,0 +1,51 @@
+<!-- decisions.md.template - the plan's ledger: context, goals, owner decisions, planner choices, assumptions, risks,
+     hazards, open questions, the owner's own words and the glossary. Copy, drop .template, rename. -->
+# Decisions - {{PLAN_TITLE}}
+
+Ids are sparse and never reused. A change adds a new entry and marks the old one `(superseded by <id>)`; a task must
+never trace a superseded entry.
+
+Entry formats (examples, not live entries):
+
+```text
+- **D1** (2026-12-03) — Owner decision text.
+- **D2** (2026-12-03) — Replaced decision text. (superseded by D5)
+- **P1** — Planner choice text (approved with the plan).
+- **AS1** — Assumption statement. Default: x. Validate by: Gnnn.i. Break trigger: y.
+- **RK1** — Risk text. Mitigation: y.
+- **HZ1** — Standing condition that every agent must respect.
+- **Q1** [open] — Question. Recommended: x. Research: research/topic.md
+- **Q2** [answered → D3] — Question that was answered by D3 (or by a P or AS entry).
+```
+
+## Context
+
+<!-- Say why the plan exists, in a few lines. -->
+{{FILL_CONTEXT}}
+
+## Goals
+
+<!-- List the outcomes the Owner asked for, one bullet each. -->
+{{FILL_GOALS}}
+
+## Owner decisions
+
+## Planner choices
+
+- **P1** — Strict start is the default: a dependent group starts only after the groups in its Needs are merged and
+  verified (plan-config `start-rule: strict`). Relaxed start needs its own P entry (approved with the plan).
+
+## Assumptions
+
+## Risks
+
+## Hazards
+
+## Open questions
+
+## Owner's own words
+
+<!-- Quote the Owner verbatim and date each quote, as "> quote" lines. -->
+{{FILL_OWNER_WORDS}}
+
+## Glossary

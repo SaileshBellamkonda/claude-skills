@@ -1,0 +1,43 @@
+<!-- groups/group.md.template - skeleton of one group file with two task blocks.
+     Copy, drop .template, rename to groups/Gnnn-<slug>.md; replace every Gnnn and every FILL placeholder (plan.py
+     validate lists each one that is left), then run plan.py validate --write. -->
+# Gnnn — {{FILL_TITLE}}
+Name: {{FILL_NAME}}
+Goal: {{FILL_GOAL}}
+Needs: —
+Wave: 1
+Worktree: coordinator
+Base: —
+Status: todo      Commit: —
+User gate: —
+Conventions: _conventions.md#{{FILL_FAMILY_ANCHOR}}
+Priority: core; critical path
+Risk: —
+Rollback: —
+
+## Tasks
+
+- [ ] **Gnnn.1** — {{FILL_SUMMARY}}
+  Objective: {{FILL_OBJECTIVE}}
+  Traces: R1, D1
+  Deps: —
+  Owner: agent:implementer
+  Size: S
+  Paths: `{{FILL_EXISTING_PATH}}`; new: `{{FILL_NEW_PATH}}`
+  Details:
+    - {{FILL_DETAILS}}
+  Accept: {{FILL_ACCEPT}}
+  Verify: `{{FILL_COMMAND}}` → expect: {{FILL_EXPECTED_RESULT}}
+  Refs: research/{{FILL_TOPIC}}.md
+
+- [ ] **Gnnn.2** — {{FILL_SUMMARY}}
+  Objective: {{FILL_OBJECTIVE}}
+  Traces: R1
+  Deps: Gnnn.1 (predecessor)
+  Owner: agent:implementer
+  Size: S
+  Paths: `{{FILL_EXISTING_PATH}}`
+  Accept: {{FILL_ACCEPT}}
+  Verify:
+    - `{{FILL_COMMAND}}` → expect: {{FILL_EXPECTED_RESULT}}
+    - manual: {{FILL_MANUAL_CHECK}}

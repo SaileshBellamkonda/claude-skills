@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Resume the export-csv plan set and continue where the last session stopped.",
+    "should_trigger": true
+  },
+  {
+    "query": "Dispatch the next ready groups to lanes.",
+    "should_trigger": true
+  },
+  {
+    "query": "Tick task G002.1 as verified and record the result.",
+    "should_trigger": true
+  },
+  {
+    "query": "Group G003 is finished. Merge it and close the wave.",
+    "should_trigger": true
+  },
+  {
+    "query": "The session restarted and I lost track of the lanes. Recover them.",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm away for the afternoon - keep the plan moving but don't push anything.",
+    "should_trigger": true
+  },
+  {
+    "query": "Create a plan for migrating the billing service to the new payment API.",
+    "should_trigger": false
+  },
+  {
+    "query": "Add a group to the plan for the audit log and wire its dependencies.",
+    "should_trigger": false
+  },
+  {
+    "query": "Run the plan validator and fix the D findings in group G002.",
+    "should_trigger": false
+  },
+  {
+    "query": "Split group G004 into two parts because it has more than twelve tasks.",
+    "should_trigger": false
+  }
+]

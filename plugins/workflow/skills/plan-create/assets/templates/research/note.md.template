@@ -1,0 +1,28 @@
+<!-- research/note.md.template - a research note written by a sub-agent: question, findings, options, sources.
+     Copy, drop .template, rename to research/<topic>.md; replace every FILL placeholder. -->
+# {{FILL_TOPIC}}
+
+> 02-target-structure.md and decisions.md win over this file. This note is input to a decision, not a decision.
+
+Question: {{FILL_QUESTION}}
+Written: {{FILL_DATE}} by {{FILL_AGENT_ROLE}}
+
+## Findings
+
+<!-- One bullet per fact, each ending "(source: url or file:line)". -->
+{{FILL_FINDINGS}}
+
+## Options
+
+<!-- A table with the columns Option, Fits when, Costs, Source; one row per option. -->
+{{FILL_OPTIONS}}
+
+## Recommendation
+
+<!-- One paragraph and the reason; mark anything unverified as unverified. -->
+{{FILL_RECOMMENDATION}}
+
+## Sources
+
+<!-- Official or primary sources only, one bullet each. -->
+{{FILL_SOURCES}}

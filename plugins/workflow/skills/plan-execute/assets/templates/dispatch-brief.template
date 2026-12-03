@@ -1,0 +1,43 @@
+<!-- dispatch-brief.template - the per-dispatch message the coordinator sends to one lane agent. It wraps the plan's
+     standing brief (briefs/lane-brief.md). Copy, drop .template, rename (or paste as the agent's prompt). -->
+# Dispatch: <task key> on <lane>
+
+Read `<PLAN>/briefs/lane-brief.md` first: it is your standing brief and its rules are binding. This message adds the
+facts for this dispatch.
+
+| Item | Value |
+|---|---|
+| Task key (do only this one) | `<Gnnn.i>` |
+| Group file | `<PLAN>/groups/<Gnnn-slug>.md` |
+| Lane and branch | `<lane>` on `<branch, for example track/worktree/lane-a>` |
+| `WT` (your worktree, absolute) | `<absolute path of the lane worktree>` |
+| `PLAN` (the plan folder, absolute) | `<absolute path of the plan root>` |
+| Base | `<sha the lane was cut from>` |
+| Gate command | `<the plan's gate command, run one at a time>` |
+| Report path | `<WT>/.lane-reports/<Gnnn.i>.md` (replaces the path in the standing brief; the coordinator moves it) |
+| Return cap | At most 60 lines plus the report path |
+
+## Premises (verified by the coordinator on <date>; re-check anything you build on)
+
+- <path, name or version the task assumes, and what was found>
+- <work this task builds on that is code-complete but unverified>
+
+## Your task
+
+<one-sentence objective copied from the task block; the group file holds the Details, Accept and Verify>
+
+Run the task's Verify exactly as written and keep its output as evidence. Anything you cannot run goes into the report as
+a copy-pasteable command.
+
+## Reminders
+
+- Use absolute paths under `WT` for every read, search, edit and write: your shell may start elsewhere.
+- Git is read-only for you. Do not add, commit, stash, switch, reset, rebase, merge or push; the coordinator commits.
+  List your proposed commits (subject, body, exact paths) in the report.
+- Do not edit plan files, except your report at the report path; do not ask the user. A design fork is a `STOP:` line
+  in the report: write it and move on.
+- No plan keys, ids or plan paths in code, comments, tests, docs or proposed commit messages.
+- In the report write paths in code spans rather than relative Markdown links, so it reads the same wherever the
+  coordinator files it.
+- Your last message is a summary of at most 60 lines: done, partial or blocked per task, the Verify evidence, risks and
+  questions. The full detail belongs in the report file.

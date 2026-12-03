@@ -1,0 +1,39 @@
+<!-- briefs/reviewer.md.template - brief for an independent read-only reviewer of a finished plan.
+     Copy, drop .template, rename; fill every <placeholder>. Dispatch with the Agent tool's model set to sonnet;
+     never opus or fable. -->
+# Reviewer brief: plan <slug>
+
+Objective: find what would make this plan fail in execution. You review structure and substance, not style.
+
+## Inputs
+
+- The Owner's request (verbatim): <quote>
+- The plan folder: `<plan>` (read everything except `research/` unless a task cites it). `plan.py validate` already
+  passes; do not repeat what it checks.
+
+## Check
+
+1. Coverage: does the plan deliver every part of the request, with nothing missing and nothing extra? Name each gap.
+2. Dependencies: is every Needs edge real, and is any missing? Could a task start before something it uses exists?
+3. Verify: could each task's Verify actually fail when the work is wrong? Flag any that always pass, test the wrong
+   thing, or cannot run on the lane.
+4. Overlap: could two groups of the same wave still collide (shared files, generated files, config, lock files)?
+5. Size and order: is any task too big for one agent run, or any group too long for its cap?
+6. Contracts: is every shared surface defined in an earlier wave than its users?
+7. Paths: is every file a task edits listed in that task's Paths?
+8. Verify per clause: does every requirement clause (each WHEN, WHILE or SHALL part) have a Verify that checks it?
+
+## Boundaries
+
+- Read-only. Write only your output file, into `<scratch>` (the folder the coordinator names, outside the project's
+  `.claude` folder, a protected path). Skip wording and formatting remarks.
+- Never re-read a file you already read unless it changed.
+
+## Output file
+
+`<scratch>/review-<YYYY-MM-DD>.md` (the coordinator moves it to `<plan>/reports/`): findings ordered by severity, each
+with the file, the task key and the fix you suggest.
+
+## Return
+
+At most 40 lines: the verdict (ship, fix first, rethink), the top findings with task keys, and the output path.

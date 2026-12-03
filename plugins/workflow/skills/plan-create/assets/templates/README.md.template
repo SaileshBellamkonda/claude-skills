@@ -1,0 +1,83 @@
+<!-- README.md.template - the plan's entry page: purpose, resume steps, start prompt, lanes, verification, risks,
+     deferred work and the generated tables. Copy, drop .template, rename. -->
+# {{PLAN_TITLE}}
+
+Plan `{{PLAN_SLUG}}`, created {{DATE}} with plan.py {{PLAN_TOOL_VERSION}}. Folder: `{{PLAN_ROOT}}`.
+
+## Purpose
+
+<!-- Write one short paragraph: what this plan delivers and why, so an agent with no other context can pick it up. -->
+{{FILL_PURPOSE}}
+
+This folder is a working record. It is git-ignored and self-contained: nothing committed (code, tests, docs, commit
+messages) may cite it, its paths or its ids. Restate the idea in the commit instead.
+
+## Resume steps
+
+1. Read this file, `01-execution-rules.md` and the last entries of `log.md`.
+2. Run `python3 -I {{PLAN_ROOT}}/scripts/plan.py validate` and fix every error before touching anything.
+3. Run `python3 -I {{PLAN_ROOT}}/scripts/plan.py status` for the dashboard, open questions and WIP, then `ready` for
+   the tasks that can start now.
+4. Dispatch with the lane brief in `briefs/lane-brief.md`; after each task run `plan.py tick` (never edit marks or
+   Result lines by hand).
+5. Append a dated entry to `log.md` after every working session.
+
+## Start prompt
+
+Paste this to start or resume execution in a fresh session:
+
+```text
+Execute the plan in {{PLAN_ROOT}}. Read README.md, 01-execution-rules.md and the tail of log.md first. You are the
+coordinator: dispatch lane agents with briefs/lane-brief.md, review their reports, commit, run the gate, and tick tasks
+with scripts/plan.py. Follow strict start. Never push. Park owner questions in PENDING.md and keep going.
+```
+
+## Order and lanes
+
+<!-- Describe the wave order in prose: which groups run first, which run in parallel, which lane each uses and why.
+     The contracts-first group (wave 1) comes before any group that implements against a contract. The generated
+     table below is the source of truth for waves, Needs and status. -->
+{{FILL_ORDER_AND_LANES}}
+
+## Verification
+
+<!-- Name the gate command (see "Gate and verification" in 01-execution-rules.md), the wave-close integration check
+     and the end-to-end acceptance check that proves the plan's goal. -->
+{{FILL_VERIFICATION}}
+
+## Risks
+
+<!-- List the top risks, one line each with its mitigation. Details live in decisions.md (RK ids) and in each
+     group's Risk and Rollback header lines. -->
+{{FILL_RISKS}}
+
+## Deferred
+
+<!-- List work that was considered and left out on purpose, so nobody re-opens it by accident; write "None." when
+     nothing was left out. -->
+{{FILL_DEFERRED}}
+
+## Task format
+
+Task blocks, fields, marks, the chain rule, the Verify grammar and the Definition of Ready and Done are specified in
+[groups/_conventions.md](groups/_conventions.md). `plan.py validate` enforces them.
+
+## Groups
+
+<!-- groups-table:begin -->
+<!-- groups-table:end -->
+
+## Dashboard
+
+<!-- dashboard:begin -->
+<!-- dashboard:end -->
+
+## User gates
+
+<!-- user-gates:begin -->
+<!-- user-gates:end -->
+
+## Coverage
+
+<!-- coverage:begin -->
+<!-- coverage:end -->

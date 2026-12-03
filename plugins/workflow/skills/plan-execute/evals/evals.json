@@ -1,0 +1,137 @@
+{
+  "skill_name": "plan-execute",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "resume the plan set and continue",
+      "prompt": "Resume the export-csv plan set and continue where the last session stopped.",
+      "should_trigger": true,
+      "expected_output": "Reads the plan README Resume steps, the rules file and the log tail, runs validate, checks git status, worktree list and the branch list, then runs status and ready and reports what can start.",
+      "files": [],
+      "expectations": [
+        "The plan's own scripts/plan.py is run as python3 -I by absolute path with --root, from the main checkout",
+        "validate runs first and errors are fixed before anything is dispatched",
+        "git status, git worktree list and the track/worktree branch list are compared with the plan's [~] tasks",
+        "No implementation is done by the coordinator while sub-agents are available"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "dispatch the next ready groups",
+      "prompt": "Dispatch the next ready groups to lanes.",
+      "should_trigger": true,
+      "expected_output": "Takes ready picks by Priority, Wave and key within the lane cap, checks that no branch named track/worktree exists, cuts track/worktree/<lane> from the base, records group --base, briefs each lane with the dispatch template and ticks [~] with the agent id.",
+      "files": [],
+      "expectations": [
+        "Confirms no branch named exactly track/worktree exists before cutting the first lane",
+        "Records the base with group Gnnn --base <sha> and ticks --mark '~' --agent <id> with the mark quoted",
+        "The brief names the absolute worktree and plan paths, the task key, the gate and the report path under the lane worktree (.lane-reports/<key>.md)",
+        "Dispatches at most the lane cap and no more than three agents in parallel, each spawned with model sonnet (haiku for a mechanical task) and never opus or fable",
+        "Drops the tasks at or after an unanswered user gate and holds picks of a Wave above an open wave even though ready lists them"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "tick a task as verified",
+      "prompt": "Tick task G002.1 as verified and record the result.",
+      "should_trigger": true,
+      "expected_output": "Re-runs the task's Verify itself through the plan's gate in the lane worktree, and only then runs tick G002.1 --mark x with a result line holding the evidence and commit sha.",
+      "files": [],
+      "expectations": [
+        "The coordinator re-runs Verify instead of trusting the lane's report",
+        "tick uses --mark x with --result containing the evidence",
+        "The task stays [~] if Verify did not run or did not hold",
+        "No plan keys or ids appear in the commit message"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "merge the finished group and close the wave",
+      "prompt": "Group G003 is finished. Merge it and close the wave.",
+      "should_trigger": true,
+      "expected_output": "Rebases the lane on the base and re-verifies, merges with --ff-only, records group --status done:<sha>, retires the lane, rebases the other lanes forward, then runs the integration build on the default branch before any dependent wave, validate --write and a log entry.",
+      "files": [],
+      "expectations": [
+        "The merge is fast-forward only and nothing is pushed",
+        "The lane's report is moved from .lane-reports/ into the plan's reports/ before the lane worktree is removed",
+        "group Gnnn --status done:<sha> is run with the merged commit",
+        "The integration build runs on the integrated default branch before the next wave starts",
+        "validate --write is run and a dated log.md entry is added",
+        "Branch and worktree deletion asks the owner first when deletion is policy-gated"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "recover the lanes after a restart",
+      "prompt": "The session restarted and I lost track of the lanes. Recover them.",
+      "should_trigger": true,
+      "expected_output": "Runs validate, status, git worktree list and the branch list, reads agent ids from the dispatch Result lines, tries SendMessage in the same session, otherwise reads reports and the lane diffs, audits for unasked commits and re-dispatches or re-queues each task, then logs the recovery.",
+      "files": [],
+      "expectations": [
+        "Agent ids are taken from the Result: dispatched lines",
+        "Falls back to the report (the lane's .lane-reports/ file or reports/) and the lane worktree diff when a resume is not possible",
+        "Audits every lane for unasked commits, pushes and stashes before trusting it",
+        "Transcripts are not read to reconstruct the work"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "keep the plan moving while the owner is away",
+      "prompt": "I'm away for the afternoon - keep the plan moving but don't push anything.",
+      "should_trigger": true,
+      "expected_output": "Resumes the plan, works only ready tasks that need no owner decision, parks each open question in PENDING.md with a recommended default (applied only when reversible and recorded as an AS entry), skips user gates and Owner: user tasks, verifies, commits, ticks and merges locally, never pushes, and ends with a log.md entry listing what is parked.",
+      "files": [],
+      "expectations": [
+        "Questions are parked in PENDING.md with a recommended default and a reversibility note, not asked and not silently decided",
+        "A default is applied only when it is reversible and is recorded as an AS entry",
+        "Tasks at or after a user gate and Owner: user tasks are skipped while other ready work continues",
+        "Nothing is pushed and nothing is merged into a shared branch",
+        "The session ends with a log.md entry that lists what is parked and which lanes are live"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss plan-create new plan",
+      "prompt": "Create a plan for migrating the billing service to the new payment API.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-create skill (writing a new plan set), not plan-execute, which runs an existing plan.",
+      "files": [],
+      "expectations": [
+        "The plan-execute skill is not the skill that handles this request; plan-create is"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss plan-create add group",
+      "prompt": "Add a group to the plan for the audit log and wire its dependencies.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-create skill (amending a plan set), not plan-execute.",
+      "files": [],
+      "expectations": [
+        "The plan-execute skill is not the skill that handles this request; plan-create is"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss plan-create fix validator findings",
+      "prompt": "Run the plan validator and fix the D findings in group G002.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-create skill (validating and repairing the plan set's files), not plan-execute, which runs an existing valid plan.",
+      "files": [],
+      "expectations": [
+        "The plan-execute skill is not the skill that handles this request; plan-create is"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss plan-create split oversized group",
+      "prompt": "Split group G004 into two parts because it has more than twelve tasks.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-create skill (amending a plan set's structure and caps), not plan-execute.",
+      "files": [],
+      "expectations": [
+        "The plan-execute skill is not the skill that handles this request; plan-create is"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "workflow",
+  "description": "Skills for creating and executing implementation plans",
+  "version": "0.1.0",
+  "author": {
+    "name": "Sailesh Bellamkonda"
+  },
+  "homepage": "https://github.com/SaileshBellamkonda/claude-skills",
+  "repository": "https://github.com/SaileshBellamkonda/claude-skills",
+  "license": "Apache-2.0"
+}

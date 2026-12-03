@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Here is the spec for our billing export feature. Write a plan set for it that three agents can build in parallel.",
+    "should_trigger": true
+  },
+  {
+    "query": "Break this design doc into groups and tasks so three agents can work on it in parallel without stepping on each other.",
+    "should_trigger": true
+  },
+  {
+    "query": "I want a tracked plan for renaming the retry setting across the config loader and its tests. One agent will do it, but I want checkable steps.",
+    "should_trigger": true
+  },
+  {
+    "query": "Add a group for the audit log to the existing plan set and wire up its dependencies.",
+    "should_trigger": true
+  },
+  {
+    "query": "I answered the open questions on the plan: use a nightly schedule, keep the CSV format, and skip signing for now. Record that and update the plan.",
+    "should_trigger": true
+  },
+  {
+    "query": "Validate the plan set: check the dependencies between groups and make sure the status tables in the README are up to date.",
+    "should_trigger": true
+  },
+  {
+    "query": "Resume the plan and dispatch the next ready groups to the lanes.",
+    "should_trigger": false
+  },
+  {
+    "query": "Mark G002.3 as verified and merge the finished group into main.",
+    "should_trigger": false
+  },
+  {
+    "query": "Make a quick plan for adding one health-check endpoint, then implement it.",
+    "should_trigger": false
+  },
+  {
+    "query": "Plan a one-line typo fix: the word recieve in the README should be receive.",
+    "should_trigger": false
+  }
+]

@@ -1,0 +1,140 @@
+{
+  "skill_name": "plan-create",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "new plan set from feature spec",
+      "prompt": "Here is the spec for our billing export feature. Write a plan set for it that three agents can build in parallel.",
+      "should_trigger": true,
+      "expected_output": "Triage picks a new plan set. Scaffolds with plan.py new, records the request, researches open questions with up to 3 sub-agents on sonnet that write research notes to a scratch folder outside the project's .claude folder (the coordinator moves them into the plan), asks only the questions research cannot settle, writes EARS requirements and a contracts-first first group, has writer sub-agents fill the groups, validates until errors are 0, reviews, runs validate --strict, then adjusts the Start prompt that new wrote.",
+      "files": [],
+      "expectations": [
+        "Chooses a new plan set rather than small-change mode",
+        "Records the owner's request verbatim and lists open questions as Q entries with recommended answers",
+        "Uses at most 3 parallel sub-agents for research, on the sonnet alias (haiku only for mechanical sweeps, never opus or fable), and has each write its findings to a scratch folder outside the project's .claude folder and return a capped summary",
+        "Asks only unresolved questions through AskUserQuestion, at most 4 per call with the recommended option first",
+        "Puts shared contracts in the first group and writes requirements in EARS form",
+        "Runs the bundled plan.py as python3 -I with the new subcommand first and validate until validate reports no errors, replacing every FILL placeholder it warns about",
+        "Runs validate --strict only after the review has filled Risk and Rollback"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "break design doc into parallel groups",
+      "prompt": "Break this design doc into groups and tasks so three agents can work on it in parallel without stepping on each other.",
+      "should_trigger": true,
+      "expected_output": "Builds an outline of groups with Needs, derived waves, lanes and disjoint Paths, tasks that run in file order inside each group, a contracts group first, and checks the chain rule, overlap and the 12-key cap before writing files.",
+      "files": [],
+      "expectations": [
+        "Tasks inside a group are sequential and each non-first task names its predecessor in Deps",
+        "A group that depends on another lists it in Needs and names its closing key as a closes entry in the first task's Deps",
+        "Concurrent groups have disjoint Paths, or the shared file is in the shared-files registry",
+        "No group holds more than 12 task keys and no task is Size L",
+        "Every Verify is a backticked command with an expect clause or a manual line"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "small change tracked plan",
+      "prompt": "I want a tracked plan for renaming the retry setting across the config loader and its tests. One agent will do it, but I want checkable steps.",
+      "should_trigger": true,
+      "expected_output": "Triages to small-change mode: one group file created with plan.py new --small, two to six Size S tasks each with a command Verify, checked with validate --file. No research fan-out and no folder.",
+      "files": [],
+      "expectations": [
+        "Chooses small-change mode and runs plan.py new with --small",
+        "Writes a single group file with a few Size S tasks, each with a command Verify",
+        "Checks the file with validate --file rather than a folder-level validate",
+        "Does not start sub-agents or batch questions for this small change"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "add group to existing plan set",
+      "prompt": "Add a group for the audit log to the existing plan set and wire up its dependencies.",
+      "should_trigger": true,
+      "expected_output": "Amend mode: reads the README and decisions, takes the next free key, writes the new group file from the template with Needs, Wave, and the closes entry in its first task, checks overlap against concurrent groups, runs validate --write and adds a log entry.",
+      "files": [],
+      "expectations": [
+        "Works in amend mode on the existing plan root instead of creating a new set",
+        "Takes the next free group key and never reuses or renumbers an existing key",
+        "Sets Needs and the derived Wave and puts the closing key of each Needs group in the first task's Deps",
+        "Checks overlap against concurrent groups and consults the shared-files registry",
+        "Runs validate --write and appends a log.md entry"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "record answers to open plan questions",
+      "prompt": "I answered the open questions on the plan: use a nightly schedule, keep the CSV format, and skip signing for now. Record that and update the plan.",
+      "should_trigger": true,
+      "expected_output": "Records each answer as a dated D entry, marks the matching Q entries as answered, updates requirements and the affected tasks, supersedes any earlier decision by addition, clears Open question lines, and validates.",
+      "files": [],
+      "expectations": [
+        "Adds each answer as a new dated D entry in decisions.md and marks the Q entries answered with a link to it",
+        "Supersedes a changed decision by adding a new entry and marking the old one superseded, never deleting it",
+        "Updates affected requirements, tasks and Verify lines, and removes settled Open question lines",
+        "Runs validate and fixes any S error by re-tracing the affected tasks"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "validate plan set dependencies and tables",
+      "prompt": "Validate the plan set: check the dependencies between groups and make sure the status tables in the README are up to date.",
+      "should_trigger": true,
+      "expected_output": "Runs plan.py validate with --write so the README tables are regenerated, reads the findings by code, fixes each at its source, repeats until errors are 0 and then runs --strict; may use graph for the waves and critical path.",
+      "files": [],
+      "expectations": [
+        "Runs the bundled plan.py as python3 -I with validate and --write",
+        "Fixes findings in the files that own them instead of editing generated README tables by hand",
+        "Repeats until errors are 0 and then runs validate --strict",
+        "Uses graph or status to report waves, critical path and open items when asked about dependencies"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss plan-execute resume and dispatch",
+      "prompt": "Resume the plan and dispatch the next ready groups to the lanes.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-execute skill (running an existing plan), not plan-create.",
+      "files": [],
+      "expectations": [
+        "The plan-create skill is not the skill that handles this request; the plan-execute skill is"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss plan-execute tick and merge",
+      "prompt": "Mark G002.3 as verified and merge the finished group into main.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-execute skill (ticking tasks and merging a finished group of an existing plan), not plan-create.",
+      "files": [],
+      "expectations": [
+        "The plan-create skill is not the skill that handles this request; the plan-execute skill is"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss built-in plan mode single endpoint",
+      "prompt": "Make a quick plan for adding one health-check endpoint, then implement it.",
+      "should_trigger": false,
+      "expected_output": "A single-step change that needs no plan set; built-in plan mode, then a direct implementation, handles it.",
+      "files": [],
+      "expectations": [
+        "No plan set, group file or plan.py command is created for one health-check endpoint",
+        "The plan-create skill is not the skill that handles this request; built-in plan mode is"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss built-in plan mode typo fix",
+      "prompt": "Plan a one-line typo fix: the word recieve in the README should be receive.",
+      "should_trigger": false,
+      "expected_output": "A one-step edit that needs no plan set; built-in plan mode or a direct edit handles it.",
+      "files": [],
+      "expectations": [
+        "No plan set, group file or plan.py command is created for a one-line typo fix",
+        "The plan-create skill is not the skill that handles this request; built-in plan mode is"
+      ]
+    }
+  ]
+}

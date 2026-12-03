@@ -1,0 +1,19 @@
+<!-- PENDING.md.template - questions parked while the owner is away; the coordinator walks this file first on the
+     owner's return. Copy, drop .template, save as PENDING.md in the plan root. -->
+# Pending questions
+
+Parked by the coordinator while the owner is away. Each entry: the date, the task it blocks, the question, the options,
+the recommended default, and whether applying that default is reversible. On the owner's return answer each entry, record
+the answer as a decision, then delete the entry or mark it answered.
+
+## Open
+
+- **PQ1** (<YYYY-MM-DD>) - <Gnnn.i or group>: <the question, one sentence>.
+  Options: <A>; <B>.
+  Recommended: <A>, because <reason>. Reversible: <yes or no>.
+  Applied provisionally: <no, work skipped | yes, recorded as AS<n>>.
+  Evidence: <what was checked in the plan, the code or the docs>.
+
+## Answered
+
+- **PQ0** (<YYYY-MM-DD>) - <short question>: answered <YYYY-MM-DD> as D<n>.

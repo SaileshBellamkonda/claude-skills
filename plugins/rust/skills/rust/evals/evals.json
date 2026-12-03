@@ -1,0 +1,142 @@
+{
+  "skill_name": "rust",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "trigger borrowck e0502",
+      "prompt": "my rust fn keeps failing with E0502 \"cannot borrow `v` as mutable because it is also borrowed as immutable\" - I grab `let first = &v[0];` then call `v.push(4)` and print first afterwards. src/lib.rs. can you fix it without just cloning everything?",
+      "should_trigger": true,
+      "expected_output": "Explains the overlapping shared and mutable borrow and applies a minimal scope-narrowing or copy-out fix, validated by compiling.",
+      "files": [],
+      "expectations": [
+        "The rust skill is loaded and the rustc error codes and ownership references are consulted",
+        "The fix ends the shared borrow before the push (or copies the first element out) rather than cloning the whole Vec",
+        "The explanation names the rule that a shared borrow and a mutable borrow cannot overlap",
+        "The fix is compiled or checked (check-snippet.sh or cargo check) before being declared done"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "trigger cargo feature unification",
+      "prompt": "weird one: in our cargo workspace `cargo build -p api` is fine but `cargo build --workspace` suddenly pulls in tokio's `full` feature and openssl for crate `worker`. nobody enabled that in worker's Cargo.toml. why, and how do i stop it?",
+      "should_trigger": true,
+      "expected_output": "Explains Cargo feature unification across the build graph and shows how to find and remove the crate that enables the extra features.",
+      "files": [],
+      "expectations": [
+        "The rust skill is loaded and the dependencies and features reference is consulted",
+        "The answer explains that Cargo builds a dependency once with the union of all requested features",
+        "The answer uses `cargo tree -e features -i <crate>` (or equivalent) to find who enables the feature",
+        "The fix sets default-features = false and per-member features, noting the root-entry approach for toolchains below 1.99"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "trigger tokio select cancel safety",
+      "prompt": "I have a tokio loop with `select!` over `reader.read_exact(&mut buf)` and a shutdown channel, and sometimes we get corrupted frames after a shutdown signal races with data. is this a cancel safety thing? how do I restructure it",
+      "should_trigger": true,
+      "expected_output": "Identifies read_exact as not cancel-safe in a re-created select! branch and restructures with a persistent future, a spawned task, or a cancel-safe read plus buffering.",
+      "files": [],
+      "expectations": [
+        "The rust skill is loaded and the cancellation and shutdown reference is consulted",
+        "The answer states that dropping a future in select! cancels it at its last await and that read_exact is not cancel-safe",
+        "The proposed restructure keeps partial progress (a pinned future outside the loop, a spawned task awaited by handle, or buffered cancel-safe reads)",
+        "The answer prefers a CancellationToken for cooperative shutdown over abort()"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "trigger clippy rustfmt deny policy",
+      "prompt": "starting a new cargo workspace with 6 crates. set up the clippy, rustfmt and cargo-deny config so CI is strict from day one. we pin rust 1.100.1.",
+      "should_trigger": true,
+      "expected_output": "Produces a workspace lint table with member inheritance, a small stable rustfmt.toml, a clippy.toml with msrv, a deny.toml, and CI commands using --locked and -D warnings.",
+      "files": [],
+      "expectations": [
+        "The rust skill is loaded and the clippy, rustfmt, and supply-chain references or their templates are used",
+        "Lints live in [workspace.lints] with every member opting in through [lints] workspace = true",
+        "rustfmt.toml uses only stable options (edition, max_width, newline_style) and clippy runs with -D warnings",
+        "deny.toml covers advisories, licenses, bans, and sources, and CI passes --locked to cargo commands"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "trigger error handling crates",
+      "prompt": "what should I use for errors? I'm writing a parsing library (crate `contoso-parse`) and also a CLI that uses it. thiserror vs anyhow vs eyre vs snafu - just tell me what to pick",
+      "should_trigger": true,
+      "expected_output": "Recommends thiserror for the library and anyhow for the CLI, with one-line reasons and when the alternatives apply.",
+      "files": [],
+      "expectations": [
+        "The rust skill is loaded and the error-handling crates reference is consulted",
+        "The library gets a typed thiserror enum, marked #[non_exhaustive], not anyhow in its public signature",
+        "The CLI binary uses anyhow with context at the top level",
+        "The answer gives a default instead of a menu and says not to mix anyhow and eyre in one binary"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "trigger unsafe ffi wrapper review",
+      "prompt": "can you review this unsafe wrapper around a C lib before I merge? it has `extern \"C\" { fn lib_open(path: *const c_char) -> *mut Handle; fn lib_close(h: *mut Handle); }` and a `pub struct Lib(*mut Handle)` with `Drop` calling lib_close. ffi/src/lib.rs",
+      "should_trigger": true,
+      "expected_output": "A review that checks ownership, Drop, null handling, CString lifetime, panics across the boundary, SAFETY comments, and unsafe extern syntax for edition 2024.",
+      "files": [],
+      "expectations": [
+        "The rust skill is loaded and the FFI and unsafe references are consulted",
+        "The review flags a missing null check on the returned handle and missing // SAFETY: comments or # Safety docs",
+        "The review checks CString lifetime and interior NUL handling for the path argument",
+        "The review notes edition 2024 requires `unsafe extern` blocks and that panics must not unwind across extern \"C\"",
+        "The review suggests Send/Sync decisions for the wrapper and running the tests under Miri"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss csharp async-await",
+      "prompt": "in my C# service a Task I started with Task.Run never stops when I cancel the CancellationToken, and awaiting it hangs on shutdown. how do I propagate cancellation through async/await properly?",
+      "should_trigger": false,
+      "expected_output": "A C# answer about CancellationToken propagation and cooperative cancellation in async methods, with no Rust guidance.",
+      "files": [],
+      "expectations": [
+        "The rust skill is not loaded",
+        "No Rust, Cargo, or tokio guidance is given",
+        "The answer addresses C# Task, async/await, and CancellationToken usage"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss cpp cmake-build",
+      "prompt": "my C++ project's CMake build fails at link time with undefined reference to `foo::bar()` after I added a static library. target_link_libraries order? how do I fix the linker error and the lockfile-style vendored deps in vcpkg",
+      "should_trigger": false,
+      "expected_output": "A CMake and linker answer covering link order, target_link_libraries visibility, and vcpkg manifest pinning, with no Rust guidance.",
+      "files": [],
+      "expectations": [
+        "The rust skill is not loaded",
+        "No Rust or Cargo guidance is given",
+        "The answer addresses CMake link order, library targets, and vcpkg dependency pinning"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss go modules-deps",
+      "prompt": "go mod tidy keeps rewriting go.sum and my CI fails with 'go: updates to go.mod needed'. we also want to vendor dependencies and make builds reproducible. what's the right setup?",
+      "should_trigger": false,
+      "expected_output": "A Go modules answer about go.mod and go.sum consistency, go mod vendor, and -mod flags in CI, with no Rust guidance.",
+      "files": [],
+      "expectations": [
+        "The rust skill is not loaded",
+        "No Rust or Cargo guidance is given",
+        "The answer addresses go.mod, go.sum, go mod vendor, and the -mod=readonly or -mod=vendor build flags"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss typescript eslint-config",
+      "prompt": "migrating our TypeScript monorepo to eslint flat config (eslint.config.js). how do I apply typescript-eslint strict rules only to src and relax them for tests, and make lint fail CI on warnings?",
+      "should_trigger": false,
+      "expected_output": "An ESLint flat-config answer with file-scoped config blocks and a max-warnings CI flag, with no Rust guidance.",
+      "files": [],
+      "expectations": [
+        "The rust skill is not loaded",
+        "No Rust, Cargo, or clippy guidance is given",
+        "The answer uses flat config blocks with files globs and eslint --max-warnings 0 for CI"
+      ]
+    }
+  ]
+}

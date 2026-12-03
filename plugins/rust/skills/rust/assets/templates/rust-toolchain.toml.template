@@ -1,0 +1,9 @@
+# rust-toolchain.toml - pins the exact toolchain for every developer and CI run
+# Copy, drop .template, rename.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+# minimal + explicit components keeps CI installs small; use "default" to also get rust-docs.
+profile = "minimal"
+# Extra targets for cross builds, e.g. static Linux binaries or wasm.
+# targets = ["x86_64-unknown-linux-musl", "wasm32-unknown-unknown"]

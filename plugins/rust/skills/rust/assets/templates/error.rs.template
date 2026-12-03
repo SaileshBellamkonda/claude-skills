@@ -1,0 +1,30 @@
+// error.rs - library error enum and Result alias (thiserror 2)
+// Copy, drop .template, rename.
+// Target: src/error.rs; re-export from lib.rs.
+use std::num::ParseIntError;
+
+/// Errors returned by this crate.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum Error {
+    /// The caller supplied input that failed validation.
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
+
+    /// An I/O operation failed; `#[from]` also makes the cause the `source()`.
+    #[error("i/o error")]
+    Io(#[from] std::io::Error),
+
+    /// A value could not be parsed; `#[source]` keeps the cause when `#[from]` would be too broad.
+    #[error("cannot parse {what}")]
+    Parse {
+        /// Name of the field being parsed.
+        what: &'static str,
+        /// Underlying parser error.
+        #[source]
+        source: ParseIntError,
+    },
+}
+
+/// Result alias with this crate's [`Error`].
+pub type Result<T> = std::result::Result<T, Error>;

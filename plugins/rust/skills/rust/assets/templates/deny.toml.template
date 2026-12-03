@@ -1,0 +1,56 @@
+# deny.toml - cargo-deny policy (schema v2): advisories, licenses, bans, sources
+# Copy, drop .template, rename.
+# Run: cargo deny --locked check
+[graph]
+# Evaluate every feature combination's dependencies, not just the defaults.
+all-features = true
+
+[advisories]
+yanked = "deny"
+ignore = [
+  # Every ignore carries a reason and an exit condition.
+  # { id = "RUSTSEC-0000-0000", reason = "not reachable: we never call the vulnerable parser; drop when upgraded" },
+]
+
+[licenses]
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  "Zlib",
+  "CC0-1.0",
+]
+confidence-threshold = 0.8
+# Unused allowances are expected in a template; silence them.
+unused-allowed-license = "allow"
+# Workspace crates with publish = false are exempt from the allow-list.
+private = { ignore = true }
+exceptions = [
+  # { allow = ["MPL-2.0"], crate = "some-crate" },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between workspace crates may omit a version.
+allow-wildcard-paths = true
+deny = [
+  # Sole-surface ban: openssl may enter the graph only through the named wrapper crates.
+  # { crate = "openssl", wrappers = ["my-tls-wrapper"], reason = "TLS goes through rustls; the wrapper is the one exception" },
+]
+
+# Ban a feature of an otherwise allowed crate.
+# [[bans.features]]
+# crate = "tokio"
+# deny = ["test-util"]
+# reason = "test-only feature must not reach production builds"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

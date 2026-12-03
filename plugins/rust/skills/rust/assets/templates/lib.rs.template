@@ -1,0 +1,37 @@
+// lib.rs - crate root: header docs, public surface, unit tests
+// Copy, drop .template, rename.
+// Target: src/lib.rs; pair with error.rs.
+//! my-crate - one-line summary of what the crate owns.
+//!
+//! State the contract in at most ten lines: what the crate does, what it refuses to do, and any invariant a
+//! caller relies on.
+
+mod error;
+
+pub use error::{Error, Result};
+
+/// Splits `key=value` into its two non-empty halves.
+///
+/// # Errors
+/// Returns [`Error::InvalidInput`] when `input` has no `=` or an empty key.
+pub fn parse_pair(input: &str) -> Result<(&str, &str)> {
+    match input.split_once('=') {
+        Some((key, value)) if !key.is_empty() => Ok((key, value)),
+        _ => Err(Error::InvalidInput(input.to_owned())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_on_first_equals() {
+        assert_eq!(parse_pair("a=b=c").unwrap(), ("a", "b=c"));
+    }
+
+    #[test]
+    fn rejects_missing_separator() {
+        assert!(matches!(parse_pair("abc"), Err(Error::InvalidInput(_))));
+    }
+}

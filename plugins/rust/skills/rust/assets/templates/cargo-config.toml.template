@@ -1,0 +1,27 @@
+# .cargo/config.toml - cargo behaviour shared by local builds and CI
+# Copy, drop .template, rename.
+# Destination: .cargo/config.toml.
+[registries.crates-io]
+# The default since 1.70; stated so a stray git-index override cannot slip in.
+protocol = "sparse"
+
+# Dependency cooldown (since 1.100): ignore versions published within this age unless already in Cargo.lock.
+# Older Cargo warns and ignores it. Units: seconds, minutes, hours, days, weeks, months.
+# [registry]
+# global-min-publish-age = "7 days"
+
+[future-incompat-report]
+frequency = "always"
+
+[build]
+# Off: git worktrees and CI never reuse the cache, and incremental artifacts bloat target/.
+incremental = false
+# Turn lint warnings into errors for local packages only (since 1.97). CI already passes -D warnings.
+# warnings = "deny"
+# Keep intermediate artifacts out of target/ so it holds only final outputs (since 1.91).
+# build-dir = "{workspace-root}/target-build"
+
+# Faster linking (not needed on x86_64 Linux since 1.90, where rust-lld is the default); needs clang + mold.
+# [target.x86_64-unknown-linux-gnu]
+# linker = "clang"
+# rustflags = ["-C", "link-arg=-fuse-ld=mold"]

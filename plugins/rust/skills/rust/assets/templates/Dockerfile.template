@@ -1,0 +1,33 @@
+# Dockerfile - multi-stage image: cargo-chef dependency cache, distroless non-root runtime
+# Copy, drop .template, rename.
+# Keep RUST_VERSION equal to the channel in rust-toolchain.toml.
+ARG RUST_VERSION=1.100.1
+
+FROM rust:${RUST_VERSION}-trixie AS chef
+# cargo-chef records the dependency graph so the dependency layer is rebuilt only when manifests change.
+RUN cargo install cargo-chef --locked --version 0.1.78
+WORKDIR /app
+
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /app/recipe.json recipe.json
+RUN cargo chef cook --release --locked --recipe-path recipe.json
+COPY . .
+RUN cargo build --release --locked --bin my-product
+
+# glibc runtime (Debian 13 matches the trixie builder); pin by @sha256 digest for reproducible deploys.
+FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
+COPY --from=builder /app/target/release/my-product /usr/local/bin/my-product
+# The nonroot tag already runs as uid 65532; stated so it survives a base-image change.
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/my-product"]
+
+# Static (musl) variant: use the alpine builder and the static base; no libc in the final image.
+#   FROM rust:${RUST_VERSION}-alpine AS chef
+#   RUN apk add --no-cache musl-dev
+#   ... same planner/builder stages ...
+#   FROM gcr.io/distroless/static-debian13:nonroot AS runtime
+# Avoid musl for allocation-heavy services without benchmarking: its default allocator is slower.

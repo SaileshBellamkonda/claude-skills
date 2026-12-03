@@ -1,0 +1,42 @@
+[
+  {
+    "query": "my rust fn keeps failing with E0502 \"cannot borrow `v` as mutable because it is also borrowed as immutable\" - I grab `let first = &v[0];` then call `v.push(4)` and print first afterwards. src/lib.rs. can you fix it without just cloning everything?",
+    "should_trigger": true
+  },
+  {
+    "query": "weird one: in our cargo workspace `cargo build -p api` is fine but `cargo build --workspace` suddenly pulls in tokio's `full` feature and openssl for crate `worker`. nobody enabled that in worker's Cargo.toml. why, and how do i stop it?",
+    "should_trigger": true
+  },
+  {
+    "query": "I have a tokio loop with `select!` over `reader.read_exact(&mut buf)` and a shutdown channel, and sometimes we get corrupted frames after a shutdown signal races with data. is this a cancel safety thing? how do I restructure it",
+    "should_trigger": true
+  },
+  {
+    "query": "starting a new cargo workspace with 6 crates. set up the clippy, rustfmt and cargo-deny config so CI is strict from day one. we pin rust 1.100.1.",
+    "should_trigger": true
+  },
+  {
+    "query": "what should I use for errors? I'm writing a parsing library (crate `contoso-parse`) and also a CLI that uses it. thiserror vs anyhow vs eyre vs snafu - just tell me what to pick",
+    "should_trigger": true
+  },
+  {
+    "query": "can you review this unsafe wrapper around a C lib before I merge? it has `extern \"C\" { fn lib_open(path: *const c_char) -> *mut Handle; fn lib_close(h: *mut Handle); }` and a `pub struct Lib(*mut Handle)` with `Drop` calling lib_close. ffi/src/lib.rs",
+    "should_trigger": true
+  },
+  {
+    "query": "in my C# service a Task I started with Task.Run never stops when I cancel the CancellationToken, and awaiting it hangs on shutdown. how do I propagate cancellation through async/await properly?",
+    "should_trigger": false
+  },
+  {
+    "query": "my C++ project's CMake build fails at link time with undefined reference to `foo::bar()` after I added a static library. target_link_libraries order? how do I fix the linker error and the lockfile-style vendored deps in vcpkg",
+    "should_trigger": false
+  },
+  {
+    "query": "go mod tidy keeps rewriting go.sum and my CI fails with 'go: updates to go.mod needed'. we also want to vendor dependencies and make builds reproducible. what's the right setup?",
+    "should_trigger": false
+  },
+  {
+    "query": "migrating our TypeScript monorepo to eslint flat config (eslint.config.js). how do I apply typescript-eslint strict rules only to src and relax them for tests, and make lint fail CI on warnings?",
+    "should_trigger": false
+  }
+]

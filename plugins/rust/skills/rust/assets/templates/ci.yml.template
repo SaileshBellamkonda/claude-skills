@@ -1,0 +1,95 @@
+# ci.yml - GitHub Actions pipeline for a Rust workspace
+# Copy, drop .template, rename.
+# Destination: .github/workflows/ci.yml.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+# Supply chain: pin each `uses:` to a full commit SHA (tags are mutable) and keep the tag in a trailing comment.
+# Toolchain steps: the 1.100 branch installs the latest 1.100.x patch (the action has no 1.100.1 branch);
+# rust-toolchain.toml pins the exact patch and wins if they differ.
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked --workspace --all-features
+
+  doc:
+    runs-on: ubuntu-latest
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo doc --locked --workspace --no-deps --all-features
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+  # Fails when code or the locked dependency set needs a newer compiler than rust-version.
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Replace 1.86.0 with the workspace rust-version (full x.y.z form).
+      - uses: dtolnay/rust-toolchain@1.86.0
+      - uses: Swatinem/rust-cache@v2
+      # Explicit +toolchain: it beats the pinned rust-toolchain.toml.
+      - run: cargo +1.86.0 check --locked --workspace --all-features
+      # Alternative: cargo-hack checks each crate against its own rust-version.
+      # - uses: taiki-e/install-action@v2
+      #   with:
+      #     tool: cargo-hack
+      # - run: cargo hack check --locked --workspace --rust-version
+
+  # Optional: undefined-behaviour check for crates with unsafe code (nightly only).
+  # miri:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v7
+  #     - uses: dtolnay/rust-toolchain@nightly
+  #       with:
+  #         components: miri
+  #     - uses: Swatinem/rust-cache@v2
+  #     - run: cargo miri test --locked --workspace

@@ -1,0 +1,6 @@
+# rustfmt.toml - formatting for `cargo fmt`; stable options only
+# Copy, drop .template, rename.
+edition = "2024"
+style_edition = "2024"
+max_width = 100
+newline_style = "Unix"

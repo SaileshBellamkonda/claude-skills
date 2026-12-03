@@ -1,0 +1,18 @@
+// bench.rs - criterion benchmark (benches/<name>.rs)
+// Copy, drop .template, rename.
+// Cargo.toml needs `[[bench]]` with `name = "<name>"` and `harness = false`.
+//! Criterion benchmarks for my-crate.
+
+use std::hint::black_box;
+
+use criterion::{Criterion, criterion_group, criterion_main};
+
+fn bench_parse_pair(c: &mut Criterion) {
+    // black_box on the input stops the compiler from constant-folding the call away.
+    c.bench_function("parse_pair", |b| {
+        b.iter(|| my_crate::parse_pair(black_box("key=value")));
+    });
+}
+
+criterion_group!(benches, bench_parse_pair);
+criterion_main!(benches);

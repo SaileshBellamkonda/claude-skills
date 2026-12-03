@@ -1,0 +1,26 @@
+// integration-test.rs - tests/<name>.rs: public-API tests, one test binary per file
+// Copy, drop .template, rename.
+// Shared helpers go in tests/common/mod.rs, then `mod common;`.
+//! Integration tests for my-crate's public API.
+
+// mod common; // tests/common/mod.rs (not common.rs) so cargo does not build it as its own test binary.
+
+use my_crate::{Error, parse_pair};
+
+#[test]
+fn parses_a_pair() {
+    assert_eq!(parse_pair("name=value").unwrap(), ("name", "value"));
+}
+
+#[test]
+fn rejects_an_empty_key() {
+    assert!(matches!(parse_pair("=value"), Err(Error::InvalidInput(_))));
+}
+
+// Property test: add `proptest` to dev-dependencies (exact pin in the root table first).
+// proptest::proptest! {
+//     #[test]
+//     fn never_panics(input in ".*") {
+//         let _ = parse_pair(&input);
+//     }
+// }

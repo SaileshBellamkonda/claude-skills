@@ -1,0 +1,17 @@
+// build.rs - build script using `cargo::` directives (Rust 1.77+); deterministic, no network
+// Copy, drop .template, rename.
+// Target: build.rs beside Cargo.toml.
+//! Declares and sets the `my_crate_wide_pointers` cfg from the target.
+
+fn main() {
+    // Rerun only when this file changes; without a directive cargo reruns on any package file change.
+    println!("cargo::rerun-if-changed=build.rs");
+
+    // Declare every custom cfg so `unexpected_cfgs` stays quiet (and typos in #[cfg(..)] are caught).
+    println!("cargo::rustc-check-cfg=cfg(my_crate_wide_pointers)");
+
+    // Read only cargo-provided inputs (CARGO_CFG_*, OUT_DIR, features) so the output is reproducible.
+    if std::env::var("CARGO_CFG_TARGET_POINTER_WIDTH").is_ok_and(|w| w == "64") {
+        println!("cargo::rustc-cfg=my_crate_wide_pointers");
+    }
+}

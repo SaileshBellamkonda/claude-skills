@@ -1,0 +1,18 @@
+# clippy.toml - clippy configuration; lint levels live in [workspace.lints.clippy]
+# Copy, drop .template, rename.
+msrv = "1.86"
+# ".." keeps clippy's built-in list (GitHub, OpenTelemetry, ...); add product names that doc_markdown flags.
+doc-valid-idents = ["..", "Contoso", "MyProduct"]
+
+# Sole-surface pattern: one wrapper crate owns a capability, everything else is denied by lint.
+# Levels come from disallowed_methods / disallowed_types / disallowed_macros = "deny" in the root manifest.
+# disallowed-methods = [
+#   { path = "std::env::var", reason = "read configuration only through the my-config crate" },
+#   { path = "std::env::var_os", reason = "read configuration only through the my-config crate" },
+# ]
+# disallowed-types = [
+#   { path = "std::collections::HashMap", reason = "use my_collections::StableMap for deterministic iteration" },
+# ]
+# disallowed-macros = [
+#   { path = "std::dbg", reason = "remove debugging output before commit" },
+# ]

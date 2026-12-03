@@ -1,0 +1,127 @@
+{
+  "skill_name": "msbuild",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "adopt central package management",
+      "prompt": "Move all package versions out of our csproj files into central package management.",
+      "should_trigger": true,
+      "expected_output": "Creates or updates Directory.Packages.props with ManagePackageVersionsCentrally and one PackageVersion per package, strips Version from every PackageReference, lints, and builds through the gate.",
+      "files": [],
+      "expectations": [
+        "Sets ManagePackageVersionsCentrally to true in Directory.Packages.props",
+        "Adds PackageVersion items and removes Version attributes from PackageReference items",
+        "Runs any build through dotnet-gate.cs rather than calling dotnet build directly"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "ispackable ignored in csproj",
+      "prompt": "I set IsPackable to false in the csproj but the package metadata from our shared props is still applied. Why?",
+      "should_trigger": true,
+      "expected_output": "Explains that the packaging group in the shared props is evaluated before the csproj body, so a csproj-body value is too late; moves the setting into the folder's Directory.Build.props and verifies with msbuild-inspect.",
+      "files": [],
+      "expectations": [
+        "Explains the props-phase versus csproj-body evaluation order",
+        "Moves the setting into a Directory.Build.props",
+        "Verifies the evaluated value with msbuild-inspect.cs or dotnet msbuild -getProperty"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "add project to slnx and slnf",
+      "prompt": "Add the new Billing.Tests project to the .slnx solution and to the CI solution filter.",
+      "should_trigger": true,
+      "expected_output": "Adds the project with dotnet sln add (or a Project element in the right Folder), adds its path to the .slnf projects list, and runs lint-build-files.cs to confirm the solution and filter stay in sync.",
+      "files": [],
+      "expectations": [
+        "Registers the project in the .slnx inside the folder that mirrors its disk location",
+        "Adds the same forward-slash path to the .slnf projects array",
+        "Runs lint-build-files.cs or an equivalent sync check"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "build and test through gate",
+      "prompt": "Build the solution in Release and run all the tests.",
+      "should_trigger": true,
+      "expected_output": "Runs dotnet build -c Release through dotnet-gate.cs, then dotnet test --solution <solution> -c Release --no-build through dotnet-gate.cs.",
+      "files": [],
+      "expectations": [
+        "Both commands go through dotnet-gate.cs run",
+        "The test command uses --no-build after the build",
+        "Does not start several dotnet builds in parallel outside the gate"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "incremental custom target",
+      "prompt": "Write an MSBuild target that generates a BuildInfo.cs file before compilation, without rerunning when nothing changed.",
+      "should_trigger": true,
+      "expected_output": "A target hooked before compilation with Inputs and Outputs for incrementality, writing the file with WriteLinesToFile (WriteOnlyWhenDifferent), adding it to Compile and FileWrites.",
+      "files": [],
+      "expectations": [
+        "The target declares Inputs and Outputs",
+        "Hooks a public target with BeforeTargets, such as BeforeBuild or CoreCompile",
+        "Adds the generated file to the Compile and FileWrites items"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "where is rootnamespace set",
+      "prompt": "Where does RootNamespace get its value for src/Billing/Billing.csproj?",
+      "should_trigger": true,
+      "expected_output": "Runs msbuild-inspect.cs origin RootNamespace (evaluation only) and reports each assignment with its file, line and condition plus the final value.",
+      "files": [],
+      "expectations": [
+        "Uses msbuild-inspect.cs origin or dotnet msbuild -pp to trace the property",
+        "Reports the file that sets the final value",
+        "Does not build the project to answer"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss csharp primary constructor",
+      "prompt": "Refactor this service class to use a primary constructor.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the csharp skill (C# language), not msbuild.",
+      "files": [],
+      "expectations": [
+        "The msbuild skill is not the skill that handles this request; the csharp skill is"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss razor render mode",
+      "prompt": "Make my Blazor page interactive with the InteractiveServer render mode.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the razor skill (render modes), not msbuild.",
+      "files": [],
+      "expectations": [
+        "The msbuild skill is not the skill that handles this request; the razor skill is"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss csharp trim annotation",
+      "prompt": "How do I annotate this reflection helper with DynamicallyAccessedMembers so the trimmer keeps the properties?",
+      "should_trigger": false,
+      "expected_output": "Belongs to the csharp skill (trimming annotations in code), not msbuild.",
+      "files": [],
+      "expectations": [
+        "The msbuild skill is not the skill that handles this request; the csharp skill is"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss razor event callback",
+      "prompt": "Add an EventCallback parameter to the child component so the parent hears when a row is selected.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the razor skill (component parameters), not msbuild.",
+      "files": [],
+      "expectations": [
+        "The msbuild skill is not the skill that handles this request; the razor skill is"
+      ]
+    }
+  ]
+}

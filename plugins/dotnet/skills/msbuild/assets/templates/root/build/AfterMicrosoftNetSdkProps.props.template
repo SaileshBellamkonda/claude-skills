@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	AfterMicrosoftNetSdkProps.props
+	Configuration and packaging defaults, evaluated after the SDK props and before the project body.
+
+	Purpose:
+	- Make IsPackable known in the props phase and derive the release-candidate version suffix.
+	- Per-configuration and packable-only defaults (symbols, source embedding, license).
+	- NuGet audit settings for restore.
+	- Central global usings that a project may remove.
+
+	Import Logic:
+	- Registered through AfterMicrosoftNetSdkProps in the root Directory.Build.props; imported at the end of Microsoft.NET.Sdk.props.
+	- Evaluated before the project body: a PropertyGroup below that is gated on IsPackable sees only the value set by a
+		Directory.Build.props or here, never one in a csproj. Set packability per folder in a nested Directory.Build.props.
+-->
+<Project>
+	<!--
+		WHY set here: the SDK defaults IsPackable to true only later (NuGet.Build.Tasks.Pack.targets), so without this
+		line every IsPackable-gated group below would see an empty value. A nested Directory.Build.props that set it first wins.
+	-->
+	<PropertyGroup Label="Packability">
+		<IsPackable Condition=" '$(IsPackable)' == '' ">true</IsPackable>
+	</PropertyGroup>
+
+	<!-- WHY VersionSuffix and not Version: the SDK builds Version and PackageVersion from VersionPrefix-VersionSuffix. -->
+	<PropertyGroup Label="Version" Condition=" '$(IsReleaseCandidate)' == 'true' ">
+		<VersionSuffix Condition=" '$(VersionSuffix)' == '' ">rc</VersionSuffix>
+	</PropertyGroup>
+
+	<!-- WHY StartsWith: custom configurations such as ReleaseDocker keep the Release defaults. -->
+	<PropertyGroup Label="Release packaging" Condition=" $(Configuration.StartsWith('Release')) And '$(IsPackable)' == 'true' ">
+		<IncludeSymbols Condition=" '$(IncludeSymbols)' == '' ">true</IncludeSymbols>
+		<SymbolPackageFormat Condition=" '$(SymbolPackageFormat)' == '' ">snupkg</SymbolPackageFormat>
+		<PublishRepositoryUrl Condition=" '$(PublishRepositoryUrl)' == '' ">true</PublishRepositoryUrl>
+		<EmbedUntrackedSources Condition=" '$(EmbedUntrackedSources)' == '' ">true</EmbedUntrackedSources>
+	</PropertyGroup>
+
+	<!-- TODO: replace MIT with the license expression of the repository. -->
+	<PropertyGroup Label="Package metadata" Condition=" '$(IsPackable)' == 'true' ">
+		<PackageLicenseExpression Condition=" '$(PackageLicenseExpression)' == '' And '$(PackageLicenseFile)' == '' ">MIT</PackageLicenseExpression>
+		<PackageTags Condition=" '$(PackageTags)' == '' ">Contoso</PackageTags>
+	</PropertyGroup>
+
+	<!-- WHY all: audit transitive packages too; a vulnerable transitive dependency is fixed with a pin in Directory.Packages.props. -->
+	<PropertyGroup Label="NuGet audit">
+		<NuGetAudit Condition=" '$(NuGetAudit)' == '' ">true</NuGetAudit>
+		<NuGetAuditMode Condition=" '$(NuGetAuditMode)' == '' ">all</NuGetAuditMode>
+		<NuGetAuditLevel Condition=" '$(NuGetAuditLevel)' == '' ">low</NuGetAuditLevel>
+	</PropertyGroup>
+
+	<!--
+		Central global usings. WHY here: this file loads before the project body, so a csproj can drop an entry with
+		<Using Remove="..." />; Remove acts only on items above it, so a nested Directory.Build.props (earlier) cannot.
+		Use Alias="Name" for a type alias and Static="true" for using static.
+	-->
+	<ItemGroup Label="Usings">
+		<Using Include="System.Diagnostics" />
+		<Using Include="System.Text.Json" />
+	</ItemGroup>
+</Project>

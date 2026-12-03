@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	AfterMicrosoftCommonProps.props
+	Naming derivation and generated-import hook, evaluated in the props phase for every project.
+
+	Purpose:
+	- RootNamespace: prefix + project name (minus a .Tests or .Abstractions suffix) + suffix.
+	- AssemblyName: prefix + project name + suffix. PackageId: the assembly name unless set.
+	- Import the generated ProjectReferenceImports.g.props (written by Directory.Build.targets).
+
+	Import Logic:
+	- Registered through CustomAfterMicrosoftCommonProps in the root Directory.Build.props; the SDK imports it at the
+		end of Microsoft.Common.props, after the whole Directory.Build.props chain and after MSBuildProjectExtensionsPath exists.
+		Directory.Build.props itself is imported before that path is defined, so it cannot import a file from obj/.
+	- Runs before the project body: a csproj that sets MSBuildProjectNameForNamespace or AssemblyName is too late for the
+		derived values below. Set overrides in a Directory.Build.props (see nested-Directory.Build.props.template).
+-->
+<Project>
+	<!-- WHY guard: a nested Directory.Build.props already set the exact name the namespace is derived from. -->
+	<PropertyGroup Label="Namespace source name">
+		<MSBuildProjectNameForNamespace Condition=" '$(MSBuildProjectNameForNamespace)' == '' ">$(MSBuildProjectName)</MSBuildProjectNameForNamespace>
+	</PropertyGroup>
+
+	<!--
+		WHY one group per suffix, tests first: each group sees the result of the previous one, so Foo.Abstractions.Tests
+		becomes Foo.Abstractions and then Foo. Substring is used because TrimEnd('.Tests') removes a set of characters, not a suffix.
+		The numbers are the suffix lengths (.Tests is 6, .Abstractions is 13).
+	-->
+	<PropertyGroup Label="Suffix stripping">
+		<MSBuildProjectNameForNamespace Condition=" $(MSBuildProjectNameForNamespace.EndsWith('.Tests')) ">$(MSBuildProjectNameForNamespace.Substring(0, $([MSBuild]::Subtract($(MSBuildProjectNameForNamespace.Length), 6))))</MSBuildProjectNameForNamespace>
+	</PropertyGroup>
+	<PropertyGroup Label="Suffix stripping">
+		<MSBuildProjectNameForNamespace Condition=" $(MSBuildProjectNameForNamespace.EndsWith('.Abstractions')) ">$(MSBuildProjectNameForNamespace.Substring(0, $([MSBuild]::Subtract($(MSBuildProjectNameForNamespace.Length), 13))))</MSBuildProjectNameForNamespace>
+	</PropertyGroup>
+
+	<PropertyGroup Label="Derived names">
+		<RootNamespace Condition=" '$(RootNamespace)' == '' ">$(RootNamespacePrefix)$(MSBuildProjectNameForNamespace)$(RootNamespaceSuffix)</RootNamespace>
+		<AssemblyName Condition=" '$(AssemblyName)' == '' ">$(AssemblyNamePrefix)$(MSBuildProjectName)$(AssemblyNameSuffix)</AssemblyName>
+		<PackageId Condition=" '$(PackageId)' == '' ">$(AssemblyName)</PackageId>
+	</PropertyGroup>
+
+	<!-- WHY Exists: the file is written during a build and read during evaluation; a missing file must be skipped, not fail (see the .targets counterpart). -->
+	<Import Project="$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.props" Condition=" Exists('$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.props') " />
+</Project>

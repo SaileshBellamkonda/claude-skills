@@ -1,0 +1,161 @@
+@*
+    OrderList.razor.template
+
+    Server-paged, sortable list with QuickGrid. Copy, drop ".template", rename the types, bind your own service.
+
+    Requirements
+      - Package: Microsoft.AspNetCore.Components.QuickGrid (add the PackageReference; version comes from your central
+        package file). It is not part of the shared framework.
+      - Render mode: in a Blazor Web App QuickGrid paging and sorting need an interactive render mode on .NET 10
+        (this template sets InteractiveServer; use InteractiveWebAssembly or InteractiveAuto if that is your model).
+        Without one (static SSR) paging and sorting do not work.
+      - ItemsProvider and Items are mutually exclusive: use Items="IQueryable" for small in-memory or EF Core sources
+        (add the EF adapter package and AddQuickGridEntityFrameworkAdapter), ItemsProvider for server paging as below.
+      - Placeholders to replace: IOrderService.GetPageAsync, OrderRow, OrderPage and the /orders routes.
+      - Performance: the provider fetches only the requested page (StartIndex, Count) and the query should be indexed for
+        the sortable columns; the grid never holds the full data set. See references/components/performance.md.
+
+    Virtualized variant (long scrolling lists instead of pages)
+      - Remove Pagination and the Paginator; add  Virtualize="true" ItemSize="41"  to QuickGrid; give every row the same
+        height; wrap the grid in a scrollable element with a fixed height, for example
+            <div class="grid-viewport" style="height: 30rem; overflow: auto;" tabindex="0"> ... </div>
+        (tabindex="0" makes the scroll region keyboard reachable; give it an accessible name with aria-label).
+      - Prefer paging for tabular data read with assistive technology: virtualization keeps only visible rows in the DOM.
+      - Strict CSP on .NET 10: Virtualize writes inline style attributes on its spacers (see references/security-owasp.md).
+
+    Accessibility (see references/accessibility.md)
+      - The grid is a real <table>; an aria-label via AdditionalAttributes names it.
+      - Loading, empty and error states are plain text in a role="status" / role="alert" region, not color only.
+      - Row actions are links or buttons whose names include the order number ("View order 42").
+*@
+@page "/orders"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.QuickGrid
+@implements IDisposable
+@inject IOrderService Orders
+
+<PageTitle>Orders</PageTitle>
+
+<h1>Orders</h1>
+
+<div role="status" aria-live="polite" aria-atomic="true">
+    @if (_isLoading)
+    {
+        <span>Loading orders...</span>
+    }
+    else if (_loadFailed)
+    {
+        <span role="alert">Orders could not be loaded. Try again.</span>
+    }
+    else if (_total == 0)
+    {
+        <span>There are no orders yet.</span>
+    }
+    else
+    {
+        <span>@_total orders, page @(_pagination.CurrentPageIndex + 1) of @((_pagination.LastPageIndex ?? 0) + 1)</span>
+    }
+</div>
+
+<QuickGrid @ref="_grid"
+           ItemsProvider="_provider"
+           Pagination="_pagination"
+           ItemKey="@(order => order.Id)"
+           Class="order-grid"
+           aria-label="Orders">
+    <PropertyColumn Property="@(order => order.Number)" Title="Number" Sortable="true" IsDefaultSortColumn="true" InitialSortDirection="SortDirection.Descending" />
+    <PropertyColumn Property="@(order => order.Customer)" Title="Customer" Sortable="true" />
+    <PropertyColumn Property="@(order => order.PlacedOn)" Title="Placed" Format="yyyy-MM-dd" Sortable="true" />
+    <PropertyColumn Property="@(order => order.Total)" Title="Total" Format="C" Sortable="true" Align="Align.Right" />
+    <TemplateColumn Title="Actions">
+        <a href="/orders/@context.Id">View<span class="visually-hidden"> order @context.Number</span></a>
+    </TemplateColumn>
+</QuickGrid>
+
+<Paginator State="_pagination" />
+
+<button type="button" @onclick="RefreshAsync">Refresh</button>
+
+@code {
+    private readonly PaginationState _pagination = new() { ItemsPerPage = 10 };
+    private readonly CancellationTokenSource _disposeCts = new();
+    private QuickGrid<OrderRow>? _grid;
+    private GridItemsProvider<OrderRow>? _provider;
+    private bool _isLoading = true;
+    private bool _loadFailed;
+    private int _total;
+
+    protected override void OnInitialized()
+    {
+        _provider = LoadOrdersAsync;
+    }
+
+    // Called by the grid for every page, sort or refresh; the request token is cancelled when a newer request supersedes it.
+    private async ValueTask<GridItemsProviderResult<OrderRow>> LoadOrdersAsync(GridItemsProviderRequest<OrderRow> request)
+    {
+        if (_disposeCts.IsCancellationRequested)
+        {
+            return GridItemsProviderResult.From(Array.Empty<OrderRow>(), 0);
+        }
+
+        _isLoading = true;
+        _loadFailed = false;
+
+        try
+        {
+            using CancellationTokenSource linked =
+                CancellationTokenSource.CreateLinkedTokenSource(request.CancellationToken, _disposeCts.Token);
+
+            // Sort rules arrive as (property name, direction) pairs; map them onto your query. Allow-list the names.
+            IReadOnlyCollection<SortedProperty> sort = request.GetSortByProperties();
+
+            OrderPage page = await Orders.GetPageAsync(
+                request.StartIndex,
+                request.Count ?? _pagination.ItemsPerPage,
+                sort,
+                linked.Token);
+
+            _total = page.TotalCount;
+            return GridItemsProviderResult.From(page.Items, page.TotalCount);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded or disposed: the grid ignores this result.
+            return GridItemsProviderResult.From(Array.Empty<OrderRow>(), _total);
+        }
+        catch (HttpRequestException)
+        {
+            _loadFailed = true;
+            return GridItemsProviderResult.From(Array.Empty<OrderRow>(), 0);
+        }
+        finally
+        {
+            _isLoading = false;
+
+            if (!_disposeCts.IsCancellationRequested)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_grid is not null)
+        {
+            await _grid.RefreshDataAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposeCts.Cancel();
+        _disposeCts.Dispose();
+    }
+
+    // Replace with your row type, moved to its own file. Keep the Id stable: ItemKey uses it as @key.
+    public sealed record OrderRow(int Id, string Number, string Customer, DateOnly PlacedOn, decimal Total);
+
+    // Replace with the result of your service call. GridItemsProviderResult.From takes an ICollection<T>.
+    public sealed record OrderPage(ICollection<OrderRow> Items, int TotalCount);
+}

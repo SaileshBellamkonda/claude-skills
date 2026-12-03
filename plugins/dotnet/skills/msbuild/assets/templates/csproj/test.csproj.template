@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	MyProduct.Storage.Tests
+	Tests of MyProduct.Storage. The suffix .Tests is what the test folder's Directory.Build.props and .targets key on: it
+	makes the project an executable on the Microsoft Testing Platform and adds the xUnit and coverage references and usings.
+	No LangVersion, package versions, runner settings or OutputType here, and no Compile items that link source files
+	from another project: share code through a project reference instead.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\MyProduct.Storage\MyProduct.Storage.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Test-only packages: a production project never references these. -->
+		<PackageReference Include="NSubstitute" />
+	</ItemGroup>
+
+	<!-- Fixtures are read at run time from the output folder; PreserveNewest keeps incremental builds cheap. -->
+	<ItemGroup>
+		<Content Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<!--
+		The directory of these test sources, baked into the assembly at build time: tests that scan the repository find it
+		without depending on the runner's working directory. Read it back with Assembly.GetCustomAttributes
+		(AssemblyMetadataAttribute). Declared at the top level of the project, not inside a target (see test-projects.md).
+	-->
+	<ItemGroup>
+		<AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+			<_Parameter1>MyProductTestsDirectory</_Parameter1>
+			<_Parameter2>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)'))</_Parameter2>
+		</AssemblyAttribute>
+	</ItemGroup>
+
+	<ItemGroup Label="Package Usings">
+		<Using Include="NSubstitute" />
+	</ItemGroup>
+
+	<ItemGroup Label="Project Usings">
+		<Using Include="Contoso.MyProduct.Storage" />
+	</ItemGroup>
+</Project>

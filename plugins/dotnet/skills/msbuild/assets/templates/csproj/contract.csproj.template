@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	MyProduct.Abstractions
+	The contract of MyProduct: interfaces and records that implementations satisfy. The name suffix .Abstractions is trimmed
+	from the namespace by the naming layer, so the types live in Contoso.MyProduct.
+
+	Deliberately dependency-free: no PackageReference and no ProjectReference. Every implementation references this project
+	alone, so anything added here is imposed on every implementation that will ever exist.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<Description>Defines the interfaces and records that MyProduct implementations satisfy.</Description>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="$(AssemblyNamePrefix)MyProduct.Tests$(AssemblyNameSuffix)" />
+	</ItemGroup>
+
+	<!--
+		Private to this project's own compilation. The build/Project.props next to this file exports the namespaces that
+		consumers receive; these entries only help the files of this project see each other's child namespaces.
+	-->
+	<ItemGroup Label="Project Usings">
+		<Using Include="Contoso.MyProduct.Store" />
+		<Using Include="Contoso.MyProduct.Store.Exceptions" />
+	</ItemGroup>
+</Project>

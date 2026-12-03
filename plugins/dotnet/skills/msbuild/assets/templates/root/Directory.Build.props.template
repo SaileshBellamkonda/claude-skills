@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Directory.Build.props
+	Repository-wide defaults for every project below this folder.
+
+	Purpose:
+	- Naming inputs (prefix and suffix) that build/AfterMicrosoftCommonProps.props turns into namespace, assembly name and package id.
+	- Shared version, language, analysis and CI settings, written as default-if-unset guards.
+	- Register the SDK hook files in build/ by appending to the hook properties.
+
+	Import Logic:
+	- Imported by Microsoft.Common.props. MSBuild stops at the nearest Directory.Build.props above a project, so every
+		nested Directory.Build.props imports this file first (see nested-Directory.Build.props.template).
+	- The hook files registered at the bottom load later: AfterMicrosoftCommonProps.props, AfterMicrosoftNetSdkProps.props,
+		then the project body, then BeforeMicrosoftNETSdkTargets.props.
+	- Replace Contoso and MyProduct, then delete the comments that do not apply.
+
+	For more information, see:
+	https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-your-build
+-->
+<Project>
+	<!-- WHY guards: a value from an earlier import, an environment variable or the command line must win over the default. -->
+	<PropertyGroup Label="Naming">
+		<RootNamespacePrefix Condition=" '$(RootNamespacePrefix)' == '' ">Contoso.</RootNamespacePrefix>
+		<RootNamespaceSuffix Condition=" '$(RootNamespaceSuffix)' == '' "></RootNamespaceSuffix>
+		<AssemblyNamePrefix Condition=" '$(AssemblyNamePrefix)' == '' ">$(RootNamespacePrefix)</AssemblyNamePrefix>
+		<AssemblyNameSuffix Condition=" '$(AssemblyNameSuffix)' == '' ">$(RootNamespaceSuffix)</AssemblyNameSuffix>
+	</PropertyGroup>
+
+	<!-- WHY VersionPrefix: the SDK composes Version and PackageVersion from VersionPrefix and VersionSuffix when Version is unset. -->
+	<PropertyGroup Label="Version">
+		<VersionPrefix Condition=" '$(VersionPrefix)' == '' ">1.0.0</VersionPrefix>
+		<DefaultTargetFramework Condition=" '$(DefaultTargetFramework)' == '' ">net10.0</DefaultTargetFramework>
+	</PropertyGroup>
+
+	<PropertyGroup Label="Language and analysis">
+		<LangVersion Condition=" '$(LangVersion)' == '' ">latest</LangVersion>
+		<Nullable Condition=" '$(Nullable)' == '' ">enable</Nullable>
+		<ImplicitUsings Condition=" '$(ImplicitUsings)' == '' ">enable</ImplicitUsings>
+		<AnalysisLevel Condition=" '$(AnalysisLevel)' == '' ">latest-recommended</AnalysisLevel>
+		<EnforceCodeStyleInBuild Condition=" '$(EnforceCodeStyleInBuild)' == '' ">true</EnforceCodeStyleInBuild>
+		<Deterministic Condition=" '$(Deterministic)' == '' ">true</Deterministic>
+	</PropertyGroup>
+
+	<!-- WHY CI only: analyzer and code-style warnings fail the pipeline while local inner-loop builds keep them non-fatal. -->
+	<PropertyGroup Label="CI" Condition=" '$(ContinuousIntegrationBuild)' == 'true' ">
+		<TreatWarningsAsErrors Condition=" '$(TreatWarningsAsErrors)' == '' ">true</TreatWarningsAsErrors>
+	</PropertyGroup>
+
+	<!-- WHY no RepositoryUrl: SourceLink (bundled with the SDK) reads it from the git remote at build time. -->
+	<PropertyGroup Label="Metadata">
+		<Authors Condition=" '$(Authors)' == '' ">Contoso</Authors>
+		<Company Condition=" '$(Company)' == '' ">Contoso</Company>
+		<Product Condition=" '$(Product)' == '' ">MyProduct</Product>
+		<Copyright Condition=" '$(Copyright)' == '' ">Copyright (c) Contoso</Copyright>
+	</PropertyGroup>
+
+	<!--
+		WHY append: every hook property may already hold entries from another import, so each assignment starts from
+		its current value. The values are semicolon lists; the SDK imports every entry that exists.
+	-->
+	<PropertyGroup Label="SDK hooks">
+		<RepoRoot Condition=" '$(RepoRoot)' == '' ">$(MSBuildThisFileDirectory)</RepoRoot>
+		<CustomAfterMicrosoftCommonProps>$(CustomAfterMicrosoftCommonProps);$(MSBuildThisFileDirectory)build/AfterMicrosoftCommonProps.props</CustomAfterMicrosoftCommonProps>
+		<CustomAfterMicrosoftCommonTargets>$(CustomAfterMicrosoftCommonTargets);$(MSBuildThisFileDirectory)build/AfterMicrosoftCommonProps.targets</CustomAfterMicrosoftCommonTargets>
+		<AfterMicrosoftNetSdkProps>$(AfterMicrosoftNetSdkProps);$(MSBuildThisFileDirectory)build/AfterMicrosoftNetSdkProps.props</AfterMicrosoftNetSdkProps>
+		<BeforeMicrosoftNETSdkTargets>$(BeforeMicrosoftNETSdkTargets);$(MSBuildThisFileDirectory)build/BeforeMicrosoftNETSdkTargets.props</BeforeMicrosoftNETSdkTargets>
+	</PropertyGroup>
+</Project>

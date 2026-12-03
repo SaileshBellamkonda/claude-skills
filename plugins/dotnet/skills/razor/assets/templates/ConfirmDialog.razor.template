@@ -1,0 +1,156 @@
+@*
+    ConfirmDialog.razor.template
+
+    Accessible modal confirmation built on the native <dialog> element. Copy, drop ".template", rename.
+
+    Companion file: ConfirmDialog.razor.js (same folder, collocated JS module):
+
+        export function showModal(dialog) {
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        }
+
+        export function close(dialog) {
+            if (dialog.open) {
+                dialog.close();
+            }
+        }
+
+    Usage in a parent (interactive render mode required, because showModal runs through JS interop):
+
+        <ConfirmDialog @ref="_deleteDialog" Title="Delete order 42?" ConfirmText="Delete" OnClose="OnDeleteClosedAsync">
+            This cannot be undone.
+        </ConfirmDialog>
+
+        <button type="button" @onclick="() => _deleteDialog!.ShowAsync()">Delete order</button>
+
+        @code {
+            private ConfirmDialog? _deleteDialog;
+
+            private async Task OnDeleteClosedAsync(bool confirmed)
+            {
+                if (confirmed)
+                {
+                    await DeleteAsync();
+                }
+            }
+        }
+
+    What the native element gives you (see references/accessibility.md)
+      - showModal() moves focus into the dialog (to the element with autofocus, here the safe Cancel button) and makes the
+        rest of the page inert, which acts as the focus trap. Browsers restore focus to the opener on close; verify it in
+        the browsers you support.
+      - Escape fires "cancel" then "close"; @onclose reports every way of closing, so OnClose always fires once.
+      - aria-labelledby points to the title and aria-describedby to the body. Use role="alertdialog" on the <dialog> for
+        urgent confirmations if your screen reader testing shows it reads the description better.
+
+    Notes
+      - The module import path is relative to the app root: "./Components/ConfirmDialog.razor.js" for a component in the
+        Components folder; inside a Razor class library it is "./_content/{PackageId}/Components/ConfirmDialog.razor.js".
+        Adjust ModulePath below to the component's folder.
+      - Style the backdrop in ConfirmDialog.razor.css:  dialog::backdrop { background: rgb(0 0 0 / 50%); }
+      - Without JS interop (static SSR) a <dialog> cannot open modally. A hand-rolled role="dialog" aria-modal="true"
+        alternative must trap focus and handle Escape itself.
+      - The module reference is disposed in DisposeAsync; JSDisconnectedException is expected when a circuit is lost.
+*@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<dialog @ref="_dialog"
+        class="confirm-dialog"
+        aria-labelledby="@_titleId"
+        aria-describedby="@_bodyId"
+        @onclose="HandleClosedAsync">
+    <h2 id="@_titleId">@Title</h2>
+
+    <div id="@_bodyId">
+        @ChildContent
+    </div>
+
+    <div class="confirm-dialog-actions">
+        <button type="button" autofocus @onclick="CancelAsync">@CancelText</button>
+        <button type="button" class="confirm-dialog-confirm" @onclick="ConfirmAsync">@ConfirmText</button>
+    </div>
+</dialog>
+
+@code {
+    private const string ModulePath = "./Components/ConfirmDialog.razor.js";
+
+    private readonly string _titleId = $"confirm-title-{Guid.NewGuid():N}";
+    private readonly string _bodyId = $"confirm-body-{Guid.NewGuid():N}";
+
+    private ElementReference _dialog;
+    private IJSObjectReference? _module;
+    private bool _confirmed;
+
+    /// <summary>Heading of the dialog; it also names the dialog for assistive technology.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>The question or explanation; it becomes the accessible description.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public string ConfirmText { get; set; } = "Confirm";
+
+    [Parameter]
+    public string CancelText { get; set; } = "Cancel";
+
+    /// <summary>Raised once per close: true when the user confirmed, false for Cancel and Escape.</summary>
+    [Parameter]
+    public EventCallback<bool> OnClose { get; set; }
+
+    /// <summary>Opens the dialog as a modal. Call it from an event handler, never during render.</summary>
+    public async Task ShowAsync()
+    {
+        _confirmed = false;
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+        await _module.InvokeVoidAsync("showModal", _dialog);
+    }
+
+    private async Task ConfirmAsync()
+    {
+        _confirmed = true;
+        await CloseCoreAsync();
+    }
+
+    private async Task CancelAsync()
+    {
+        _confirmed = false;
+        await CloseCoreAsync();
+    }
+
+    private async Task CloseCoreAsync()
+    {
+        if (_module is not null)
+        {
+            await _module.InvokeVoidAsync("close", _dialog);
+        }
+    }
+
+    // Runs for every way the dialog closes: buttons, Escape, or script.
+    private async Task HandleClosedAsync()
+    {
+        bool result = _confirmed;
+        _confirmed = false;
+
+        await OnClose.InvokeAsync(result);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is already gone; nothing to release.
+            }
+        }
+    }
+}

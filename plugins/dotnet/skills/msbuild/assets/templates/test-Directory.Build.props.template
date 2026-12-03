@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	test/Directory.Build.props
+	Folder-level defaults for every test project below this folder (copy it to the root of the test tree).
+
+	Purpose:
+	- Import the parent Directory.Build.props chain so the repository defaults still apply.
+	- Keep test projects out of packing and out of the AOT and trim analysis that library projects get by default.
+	- Turn a project whose name ends in .Tests into an executable that runs on the Microsoft Testing Platform.
+
+	Import Logic:
+	- MSBuild imports only the nearest Directory.Build.props above a project, so this file imports its parent explicitly
+		and first. Assignments below are unconditional: the parent has already set the default.
+	- The package references and usings of test projects live in test-Directory.Build.targets.template, because package
+		items belong to the items phase; the properties here are read by the SDK before the project body.
+	- The name suffix .Tests is also what the naming derivation strips from the namespace, so a test project shares the
+		namespace of the project it tests (see naming-and-namespace-derivation.md).
+-->
+<Project>
+	<!-- Import the parent Directory.Build.props chain (must be the first element) -->
+	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+	<!--
+		WHY false: a test project is never shipped, and the trim and AOT analyzers (switched on by IsAotCompatible) only
+		produce noise on test code that relies on reflection and dynamic proxies. A smoke host that must be published
+		with Native AOT sets IsAotCompatible back to true in its own csproj and carries a reason comment there.
+	-->
+	<PropertyGroup Label="Test defaults">
+		<IsPackable>false</IsPackable>
+		<IsAotCompatible>false</IsAotCompatible>
+	</PropertyGroup>
+
+	<!--
+		WHY the .Tests suffix and not the folder: a helper library that lives in the test tree (a shared fixture project)
+		is not a test project and must stay a library without a test runner. WHY OutputType Exe: a Microsoft Testing
+		Platform test project is a standalone executable that the SDK runs through dotnet test.
+	-->
+	<PropertyGroup Label="Test projects" Condition=" $(MSBuildProjectName.EndsWith('.Tests')) ">
+		<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+		<OutputType>Exe</OutputType>
+	</PropertyGroup>
+</Project>

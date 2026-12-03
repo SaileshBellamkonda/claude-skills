@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	MyProduct.Cli
+	A command line application that ships as a .NET tool package (dotnet tool install). The folder of all applications sets
+	OutputType Exe and IsPackable false, so this one project is made packable in a Directory.Build.props next to this file:
+
+		<Project>
+			<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+			<PropertyGroup>
+				<IsPackable>true</IsPackable>
+			</PropertyGroup>
+		</Project>
+
+	WHY not IsPackable in this file: the packaging defaults of the repository (license, symbols, validation) are evaluated
+	before the project body, so a value set here would be too late for them (see packaging-and-versioning.md).
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<PackAsTool>true</PackAsTool>
+		<ToolCommandName>myproduct</ToolCommandName>
+		<Description>One sentence on what the myproduct tool does.</Description>
+		<!--
+			Optional: one package per runtime plus a pointer package, so the tool can ship platform-specific builds (for example Native AOT).
+			<ToolPackageRuntimeIdentifiers>linux-x64;win-x64;osx-arm64</ToolPackageRuntimeIdentifiers>
+		-->
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\MyProduct.Core\MyProduct.Core.csproj" />
+	</ItemGroup>
+
+	<!-- The tests start the program as a process and also call its internal types in process. -->
+	<ItemGroup>
+		<InternalsVisibleTo Include="$(AssemblyNamePrefix)MyProduct.Cli.Tests$(AssemblyNameSuffix)" />
+	</ItemGroup>
+</Project>

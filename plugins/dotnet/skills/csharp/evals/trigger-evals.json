@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Refactor OrderService.cs to use a primary constructor and make all of its HTTP calls cancellable.",
+    "should_trigger": true
+  },
+  {
+    "query": "Which C# version introduced the field keyword in properties, and can my net8.0 class library use it?",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a minimal API endpoint group for /customers with GET by id and POST, returning typed results.",
+    "should_trigger": true
+  },
+  {
+    "query": "This code calls JsonSerializer.Serialize(order) and the publish shows IL2026 and IL3050. Make it Native AOT safe.",
+    "should_trigger": true
+  },
+  {
+    "query": "Is BinaryFormatter fine for caching these DTOs to disk in our .NET 10 service?",
+    "should_trigger": true
+  },
+  {
+    "query": "Add structured logging to PaymentProcessor using source-generated log methods.",
+    "should_trigger": true
+  },
+  {
+    "query": "Add an @onclick handler to the Save button in my Blazor component.",
+    "should_trigger": false
+  },
+  {
+    "query": "Move the LangVersion and Nullable settings out of every csproj into Directory.Build.props.",
+    "should_trigger": false
+  },
+  {
+    "query": "Add the new project to the .slnx solution and to the CI solution filter.",
+    "should_trigger": false
+  },
+  {
+    "query": "Create a Razor Pages contact form with client and server validation.",
+    "should_trigger": false
+  }
+]

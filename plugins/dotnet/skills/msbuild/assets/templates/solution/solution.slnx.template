@@ -1,0 +1,32 @@
+<Solution>
+  <!-- MyProduct.slnx: one Folder per disk folder, forward slashes in every path, shared files under /_/. -->
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/MyProduct.Abstractions/MyProduct.Abstractions.csproj" />
+    <Project Path="src/MyProduct.Core/MyProduct.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/apps/">
+    <Project Path="src/apps/MyProduct.Host/MyProduct.Host.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/MyProduct.Core.Tests/MyProduct.Core.Tests.csproj" />
+  </Folder>
+  <Folder Name="/_/">
+    <File Path=".editorconfig" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+  <Folder Name="/_/build/">
+    <File Path="build/AfterMicrosoftCommonProps.props" />
+    <File Path="build/AfterMicrosoftCommonProps.targets" />
+    <File Path="build/AfterMicrosoftNetSdkProps.props" />
+    <File Path="build/BeforeMicrosoftNETSdkTargets.props" />
+  </Folder>
+</Solution>

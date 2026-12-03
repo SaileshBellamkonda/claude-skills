@@ -1,0 +1,112 @@
+@*
+    MainLayout.razor.template
+
+    Accessible application layout: skip link, landmarks, navigation, page body inside an ErrorBoundary that recovers on
+    navigation, extra <head> content and the framework error UI. Copy, drop ".template", rename, adjust the links.
+
+    Where things live
+      - <html lang="..."> and <HeadOutlet /> belong in App.razor, not here (HeadOutlet renders PageTitle and HeadContent).
+      - Each page sets its own <PageTitle>; the layout sets none, so the default title in App.razor applies as a fallback.
+      - Routes.razor should contain <FocusOnNavigate RouteData="routeData" Selector="h1" /> next to <RouteView>, and every
+        page should have exactly one <h1> (see references/accessibility.md).
+      - Do not put @rendermode on a layout: its Body is a RenderFragment, which cannot be passed to an interactive root
+        component. Make pages or Routes interactive instead (see references/components/layouts-styling-assets.md).
+
+    Skip link
+      - It is the first focusable element and becomes visible on focus (CSS below, in MainLayout.razor.css or app.css).
+      - The Blazor templates use <base href="/">, so a bare href="#main-content" would resolve to "/#main-content" and
+        navigate home from any other page. The href is therefore built from the current URL. Blazor handles in-app
+        fragment navigation itself: verify in a browser (or with a Playwright ToBeFocusedAsync assertion) that the next
+        Tab lands inside <main>. <main tabindex="-1"> lets the browser focus it from the fragment link.
+
+            .skip-link { position: absolute; inset-inline-start: 0.5rem; inset-block-start: -4rem; z-index: 1000; }
+            .skip-link:focus { inset-block-start: 0.5rem; }
+            main:focus { outline: none; }  /* programmatic focus target only, not in the tab order */
+
+    ErrorBoundary
+      - Catches exceptions thrown by the components under it; the rest of the layout keeps working. The exception is
+        logged by the framework; never show Exception.Message to users.
+      - OnParametersSet runs when the layout receives a new Body (navigation), so the boundary recovers on the next page.
+        "Try again" recovers without navigating.
+      - It does not catch every failure: an unhandled exception outside this scope still ends an Interactive Server
+        circuit (see references/components/errors-diagnostics.md).
+
+    Framework error and reconnect UI
+      - #blazor-error-ui is the element Blazor reveals for unhandled errors; keep the id. The .reload and .dismiss
+        classes come from the project template. Style it in CSS (hidden by default: display: none).
+      - For Interactive Server the reconnection dialog is a separate element or component (the .NET 10 template ships a
+        ReconnectModal); style and describe it with role and text, see references/components/errors-diagnostics.md.
+
+    HeadContent
+      - HeadContent from several components is rendered together; do not repeat the same <meta> in a page and the layout.
+*@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<HeadContent>
+    <meta name="theme-color" content="#0b5fff" />
+</HeadContent>
+
+<a class="skip-link" href="@SkipLinkHref">Skip to main content</a>
+
+<div class="page">
+    <header class="page-header">
+        <a class="brand" href="">MyApp</a>
+
+        <nav aria-label="Main">
+            <ul>
+                <li><NavLink href="" Match="NavLinkMatch.All">Home</NavLink></li>
+                <li><NavLink href="orders">Orders</NavLink></li>
+                <li><NavLink href="customers">Customers</NavLink></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+        <ErrorBoundary @ref="_errorBoundary">
+            <ChildContent>
+                @Body
+            </ChildContent>
+            <ErrorContent>
+                <div class="error-panel" role="alert">
+                    <h1>Something went wrong</h1>
+                    <p>This page could not be displayed. The problem has been logged.</p>
+                    <button type="button" @onclick="Recover">Try again</button>
+                </div>
+            </ErrorContent>
+        </ErrorBoundary>
+    </main>
+
+    <footer class="page-footer">
+        <nav aria-label="Footer">
+            <ul>
+                <li><a href="help">Help</a></li>
+                <li><a href="privacy">Privacy</a></li>
+            </ul>
+        </nav>
+    </footer>
+</div>
+
+<div id="blazor-error-ui" role="alert" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <button type="button" class="dismiss" aria-label="Dismiss error message">Dismiss</button>
+</div>
+
+@code {
+    private ErrorBoundary? _errorBoundary;
+
+    // Current page URL plus the fragment; see the skip link note above.
+    private string SkipLinkHref => $"{new Uri(Navigation.Uri).GetLeftPart(UriPartial.Query)}#main-content";
+
+    protected override void OnParametersSet()
+    {
+        // A new Body means the user navigated: clear a previous error.
+        _errorBoundary?.Recover();
+    }
+
+    private void Recover()
+    {
+        _errorBoundary?.Recover();
+    }
+}

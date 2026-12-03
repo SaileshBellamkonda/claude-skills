@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	build/Project.props (next to the csproj of MyProduct.Core)
+	The export surface of one project: what every project that references it receives.
+
+	Purpose:
+	- Global usings for the namespaces a consumer needs to name the public API of this project.
+	- Never imported into this project itself: the project declares its own usings in its csproj.
+
+	Import Logic:
+	- A target in the root Directory.Build.targets collects this file from every project reference, writes a generated
+		import file, and a hook file imports it into each consumer before the consumer's project body
+		(usings-and-transitive-build-files.md). A packed project ships the same file under build/ and buildTransitive/.
+	- Keep the list minimal: every entry reaches every transitive consumer. A consumer can drop an entry with
+		<Using Remove="..." /> or the whole set with DisableAutoUsings=true.
+-->
+<Project>
+	<ItemGroup Label="Package Usings" Condition=" '$(DisableAutoUsings)' != 'true' ">
+		<Using Include="Microsoft.Extensions.Logging" />
+		<Using Include="Microsoft.Extensions.Logging.ILogger" Alias="ILogger" />
+	</ItemGroup>
+
+	<!-- WHY a short list: only the folders that hold public types; the internal folders stay unexported. -->
+	<ItemGroup Label="Project Usings" Condition=" '$(DisableAutoUsings)' != 'true' ">
+		<Using Include="Contoso.MyProduct" />
+		<Using Include="Contoso.MyProduct.Abstractions" />
+		<Using Include="Contoso.MyProduct.Constants" Static="true" />
+	</ItemGroup>
+</Project>

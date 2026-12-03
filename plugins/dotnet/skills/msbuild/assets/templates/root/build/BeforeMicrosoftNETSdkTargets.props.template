@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	BeforeMicrosoftNETSdkTargets.props
+	Settings that need the project body: target framework, centrally injected references, pack items.
+
+	Purpose:
+	- Default TargetFramework when the project sets neither TargetFramework nor TargetFrameworks.
+	- Opt-in references and usings driven by UseXxx flags that a csproj or a nested Directory.Build.props sets.
+	- The packing of each project's build/Project.props.
+
+	Import Logic:
+	- Registered through BeforeMicrosoftNETSdkTargets in the root Directory.Build.props; imported at the top of Sdk.targets,
+		after the project body and before the SDK decides whether a build is multi-targeting.
+	- Properties of the whole import graph are final when items are evaluated, so the item groups below see every UseXxx
+		flag, wherever it is set. A PropertyGroup condition only sees what was assigned before this file.
+	- Items declared here come after the project body, so a csproj cannot Remove or Update them. Projects opt out by not
+		setting the flag; items a project must be able to remove belong in AfterMicrosoftNetSdkProps.props.
+-->
+<Project>
+	<!-- WHY here: the project body is already evaluated, so a csproj that sets its own framework keeps it. -->
+	<PropertyGroup Label="Target framework" Condition=" '$(TargetFramework)' == '' And '$(TargetFrameworks)' == '' ">
+		<TargetFramework>$(DefaultTargetFramework)</TargetFramework>
+	</PropertyGroup>
+
+	<!-- WHY a flag: a project opts in once (csproj or folder props) and gets the package and the usings together. -->
+	<ItemGroup Label="UseOptions" Condition=" '$(UseOptions)' == 'true' ">
+		<PackageReference Include="Microsoft.Extensions.Options" />
+		<Using Include="Microsoft.Extensions.Options" />
+	</ItemGroup>
+
+	<!-- WHY self-exclusion: the project that provides the library must not reference itself (circular reference). -->
+	<ItemGroup Label="UseCore" Condition=" '$(UseCore)' == 'true' And '$(MSBuildProjectName)' != 'MyProduct.Core' ">
+		<ProjectReference Include="$(RepoRoot)src/MyProduct.Core/MyProduct.Core.csproj" />
+	</ItemGroup>
+
+	<!--
+		WHY Content and not None: a per-project build/Project.props ships in the package under build/ and buildTransitive/, named after the
+		assembly, so consumers of the package get the same usings that project-reference consumers get from the generated import.
+		The None Remove stops the default None glob from also treating the file as a plain project file.
+	-->
+	<ItemGroup Label="Pack build files" Condition=" '$(IsPackable)' == 'true' ">
+		<None Remove="build/Project.props" />
+		<None Remove="build/Project.targets" />
+		<Content Include="build/Project.props" PackagePath="build/$(AssemblyName).props;buildTransitive/$(AssemblyName).props" Condition=" Exists('build/Project.props') " />
+		<Content Include="build/Project.targets" PackagePath="build/$(AssemblyName).targets;buildTransitive/$(AssemblyName).targets" Condition=" Exists('build/Project.targets') " />
+	</ItemGroup>
+</Project>

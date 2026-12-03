@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Directory.Packages.props
+	Central package management: one place for every package version.
+
+	Purpose:
+	- Projects declare PackageReference without Version; the version comes from the PackageVersion items below.
+	- Version properties keep the packages of one family on one version.
+	- Update versions: the numbers below are examples; look up the current ones on nuget.org when you copy this file.
+
+	Import Logic:
+	- Imported by NuGet.props after the Directory.Build.props chain and before the project body. Only the nearest
+		Directory.Packages.props is imported; a nested one must import its parent:
+		<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Packages.props', '$(MSBuildThisFileDirectory)../'))" />
+	- PropertyGroup conditions here see only properties assigned earlier; item conditions see the final value of every property.
+-->
+<Project>
+	<PropertyGroup Label="Central package management">
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+		<!-- WHY: a PackageVersion for a package that is only a transitive dependency pins it, which fixes an advisory (NU1902, NU1903) without a direct reference. -->
+		<CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+	</PropertyGroup>
+
+	<!--
+		WHY a family property: packages released together move together. A pin below a dependency's floor fails restore with
+		NU1109 or NU1605, so change every package of a family in one edit, or none.
+	-->
+	<PropertyGroup Label="Nuget Versions">
+		<NuGet_Microsoft_AspNetCore_Version>10.0.15</NuGet_Microsoft_AspNetCore_Version>
+		<NuGet_Microsoft_Extensions_Version>10.0.15</NuGet_Microsoft_Extensions_Version>
+		<NuGet_Roslynator_Version>5.0.1</NuGet_Roslynator_Version>
+		<NuGet_XUnit_V3_Version>4.0.3</NuGet_XUnit_V3_Version>
+		<!-- Check nuget.org for the releases that match your Microsoft.Testing.Platform version. -->
+		<NuGet_Microsoft_Testing_CodeCoverage_Version>18.12.0</NuGet_Microsoft_Testing_CodeCoverage_Version>
+		<NuGet_Microsoft_Testing_Version>2.5.2</NuGet_Microsoft_Testing_Version>
+	</PropertyGroup>
+
+	<ItemGroup Label="Runtime Dependencies">
+		<PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="$(NuGet_Microsoft_AspNetCore_Version)" />
+		<PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(NuGet_Microsoft_Extensions_Version)" />
+		<PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="$(NuGet_Microsoft_Extensions_Version)" />
+		<PackageVersion Include="Microsoft.Extensions.Options" Version="$(NuGet_Microsoft_Extensions_Version)" />
+	</ItemGroup>
+
+	<!--
+		WHY GlobalPackageReference: every project gets the analyzers as a development dependency (private, no compile asset)
+		without a PackageReference anywhere. Use an injected PackageReference instead when a project must opt out.
+		SourceLink is not listed: the .NET SDK bundles it.
+	-->
+	<ItemGroup Label="Dev Dependencies">
+		<GlobalPackageReference Include="Roslynator.Analyzers" Version="$(NuGet_Roslynator_Version)" />
+		<GlobalPackageReference Include="Roslynator.Formatting.Analyzers" Version="$(NuGet_Roslynator_Version)" />
+	</ItemGroup>
+
+	<!--
+		Referenced by the test-folder Directory.Build.targets: the coverage and TRX report extensions and the xUnit runner for
+		Microsoft.Testing.Platform v2. NSubstitute is referenced by test.csproj.template (a test double library).
+	-->
+	<ItemGroup Label="Test Dependencies">
+		<PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="$(NuGet_Microsoft_Testing_CodeCoverage_Version)" />
+		<PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="$(NuGet_Microsoft_Testing_Version)" />
+		<PackageVersion Include="NSubstitute" Version="6.2.0" />
+		<PackageVersion Include="xunit.v3" Version="$(NuGet_XUnit_V3_Version)" />
+		<PackageVersion Include="xunit.v3.assert" Version="$(NuGet_XUnit_V3_Version)" />
+		<PackageVersion Include="xunit.v3.mtp-v2" Version="$(NuGet_XUnit_V3_Version)" />
+	</ItemGroup>
+
+	<!--
+		Transitive pins and one-project exceptions look like this (example package and numbers):
+
+		<ItemGroup Label="Transitive">
+			WHY: ExamplePackage 2.0.0 is pulled in by SomeDependency and carries advisory GHSA-xxxx (NU1903); pinned forward within the same major version.
+			<PackageVersion Include="ExamplePackage" Version="2.1.0" />
+		</ItemGroup>
+
+		<ItemGroup Label="Per-project versions">
+			Item conditions can use the project name; the first line applies to one project, the second to every other.
+			<PackageVersion Include="ExamplePackage" Version="1.4.0" Condition=" '$(MSBuildProjectName)' == 'MyProduct.Legacy' " />
+			<PackageVersion Include="ExamplePackage" Version="2.1.0" Condition=" '$(MSBuildProjectName)' != 'MyProduct.Legacy' " />
+		</ItemGroup>
+
+		A PackageVersion for a package the SDK adds implicitly (a runtime or ILCompiler pack) fails restore with NU1009; override that pack's
+		version through the SDK's own property or a target instead.
+	-->
+</Project>

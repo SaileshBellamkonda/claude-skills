@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	test/Directory.Build.targets
+	Folder-level packages and usings for every test project below this folder.
+
+	Purpose:
+	- Reference the test framework and the coverage extension once, for every project whose name ends in .Tests.
+	- Add the framework namespace as a global using so test files need no using directive for it.
+	- Import the parent Directory.Build.targets chain.
+
+	Import Logic:
+	- Only the nearest Directory.Build.targets above a project is imported, so this file imports its parent as its LAST
+		element (see directory-build-layering.md). Items declared here are evaluated after the project body.
+	- Versions are not written here: with central package management every PackageReference is versionless and the
+		matching PackageVersion items live in Directory.Packages.props (add one for each package below).
+	- The package ids assume xUnit.net v3 on the Microsoft Testing Platform, the Microsoft code coverage extension and the
+		TRX report extension (the CI recipes ask for a TRX report); replace them when the repository uses another framework
+		(test-projects.md).
+-->
+<Project>
+	<ItemGroup Label="Test Dependencies" Condition=" $(MSBuildProjectName.EndsWith('.Tests')) ">
+		<PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+		<PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+		<PackageReference Include="xunit.v3.mtp-v2" />
+	</ItemGroup>
+
+	<ItemGroup Label="Test Usings" Condition=" $(MSBuildProjectName.EndsWith('.Tests')) ">
+		<Using Include="Xunit" />
+	</ItemGroup>
+
+	<!-- Import the parent Directory.Build.targets chain (must be the last element) -->
+	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
+</Project>

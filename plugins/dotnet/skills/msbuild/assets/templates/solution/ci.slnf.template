@@ -1,0 +1,11 @@
+{
+  "solution": {
+    "path": "MyProduct.slnx",
+    "projects": [
+      "src/MyProduct.Abstractions/MyProduct.Abstractions.csproj",
+      "src/MyProduct.Core/MyProduct.Core.csproj",
+      "src/apps/MyProduct.Host/MyProduct.Host.csproj",
+      "test/MyProduct.Core.Tests/MyProduct.Core.Tests.csproj"
+    ]
+  }
+}

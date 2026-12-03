@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Directory.Build.targets
+	Repository-wide targets: flow each project's build/Project.props and build/Project.targets to its consumers.
+
+	Purpose:
+	- ImportProjectReferenceBuildFiles walks @(ProjectReference) recursively and writes obj/ProjectReferenceImports.g.props
+		and obj/ProjectReferenceImports.g.targets, each a list of Import lines with an Exists() guard.
+	- build/AfterMicrosoftCommonProps.props and .targets import those generated files.
+
+	Import Logic:
+	- Imported by Microsoft.Common.targets, after the common and NuGet targets but before the bulk of the SDK's own targets
+		(pack, publish, assembly info). Never redefine an SDK target here: a same-named target defined later replaces it.
+		Hook SDK targets with BeforeTargets or AfterTargets instead.
+	- Only the nearest Directory.Build.targets above a project is imported. A nested one must import its parent as its LAST
+		element: <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />.
+	- The generated files are written during execution but read during evaluation, so they lag one evaluation behind. The hook on
+		Restore makes `dotnet build` (restore, then re-evaluate, then build) pick up a changed ProjectReference in the same run.
+-->
+<Project>
+	<!--
+		WHY the project file is an input: removing a ProjectReference leaves every other input older than the generated
+		output, the target would be skipped as up to date and the removed project's Project.props would stay imported
+		(typically a CS0234 on a global using of an assembly that is no longer referenced).
+		WHY WriteOnlyWhenDifferent: an unchanged file keeps its timestamp, so nothing downstream looks out of date.
+	-->
+	<Target Name="ImportProjectReferenceBuildFiles"
+			BeforeTargets="CollectPackageReferences;PrepareForBuild;Restore;ResolveProjectReferences"
+			Inputs="@(ProjectReference);$(MSBuildThisFileFullPath);$(MSBuildProjectFullPath)"
+			Outputs="$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.props;$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.targets">
+		<CallTarget Targets="CollectImportProjectReferenceProps" Condition=" '@(ProjectReference)' != '' ">
+			<Output TaskParameter="TargetOutputs" ItemName="_ProjectProps" />
+		</CallTarget>
+		<CallTarget Targets="CollectImportProjectReferenceTargets" Condition=" '@(ProjectReference)' != '' ">
+			<Output TaskParameter="TargetOutputs" ItemName="_ProjectTargets" />
+		</CallTarget>
+
+		<ItemGroup>
+			<_Props Include="@(_ProjectProps->Distinct())" />
+			<_Targets Include="@(_ProjectTargets->Distinct())" />
+		</ItemGroup>
+
+		<!-- &#9; is a tab, &lt; and &gt; are angle brackets: the items are lines of a generated MSBuild file. -->
+		<ItemGroup>
+			<_PropsLines Include="&lt;Project&gt;" />
+			<_PropsLines Include="&#9;&lt;Import Project=&quot;%(_Props.Identity)&quot; Condition=&quot;Exists('%(_Props.Identity)')&quot; /&gt;" Condition=" '@(_Props)' != '' " />
+			<_PropsLines Include="&lt;/Project&gt;" />
+			<_TargetsLines Include="&lt;Project&gt;" />
+			<_TargetsLines Include="&#9;&lt;Import Project=&quot;%(_Targets.Identity)&quot; Condition=&quot;Exists('%(_Targets.Identity)')&quot; /&gt;" Condition=" '@(_Targets)' != '' " />
+			<_TargetsLines Include="&lt;/Project&gt;" />
+		</ItemGroup>
+
+		<WriteLinesToFile File="$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.props" Lines="@(_PropsLines)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+		<WriteLinesToFile File="$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.targets" Lines="@(_TargetsLines)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+	</Target>
+
+	<!--
+		The two collectors recurse through the MSBuild task. WHY no Properties on the task: any extra global property makes MSBuild
+		create a second instance of every referenced project (a second evaluation); without it the instance already loaded is reused.
+		WHY SkipNonexistentTargets: a referenced project that does not import this file (a non-.NET project) is skipped instead of failing.
+	-->
+	<Target Name="CollectImportProjectReferenceProps" Outputs="@(_ProjectProps)">
+		<MSBuild Projects="@(ProjectReference)" Targets="CollectImportProjectReferenceProps" SkipNonexistentTargets="true" Condition=" '@(ProjectReference)' != '' ">
+			<Output TaskParameter="TargetOutputs" ItemName="_ReferenceProps" />
+		</MSBuild>
+		<ItemGroup>
+			<_ProjectPropsLocal Include="@(ProjectReference->'%(RootDir)%(Directory)build/Project.props')" Condition=" Exists('%(RootDir)%(Directory)build/Project.props') " />
+			<_ProjectPropsLocal Include="@(_ReferenceProps)" />
+		</ItemGroup>
+		<ItemGroup>
+			<_ProjectProps Include="@(_ProjectPropsLocal->Distinct())" />
+		</ItemGroup>
+	</Target>
+
+	<Target Name="CollectImportProjectReferenceTargets" Outputs="@(_ProjectTargets)">
+		<MSBuild Projects="@(ProjectReference)" Targets="CollectImportProjectReferenceTargets" SkipNonexistentTargets="true" Condition=" '@(ProjectReference)' != '' ">
+			<Output TaskParameter="TargetOutputs" ItemName="_ReferenceTargets" />
+		</MSBuild>
+		<ItemGroup>
+			<_ProjectTargetsLocal Include="@(ProjectReference->'%(RootDir)%(Directory)build/Project.targets')" Condition=" Exists('%(RootDir)%(Directory)build/Project.targets') " />
+			<_ProjectTargetsLocal Include="@(_ReferenceTargets)" />
+		</ItemGroup>
+		<ItemGroup>
+			<_ProjectTargets Include="@(_ProjectTargetsLocal->Distinct())" />
+		</ItemGroup>
+	</Target>
+</Project>

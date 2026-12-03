@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	AfterMicrosoftCommonProps.targets
+	Targets-side counterpart of build/AfterMicrosoftCommonProps.props: it imports the generated ProjectReferenceImports.g.targets.
+
+	Purpose:
+	- Bring the build/Project.targets of every referenced project (collected by Directory.Build.targets) into the consuming project.
+	- Keep the pairing symmetric: the .props file imports the generated props, this file imports the generated targets.
+
+	Import Logic:
+	- Registered through CustomAfterMicrosoftCommonTargets in the root Directory.Build.props; the SDK imports it at the end of
+		Microsoft.Common.CurrentVersion.targets, so it loads before Directory.Build.targets.
+	- Loaded only in a normal (inner) build, not in the outer build of a multi-targeting project: the outer build has no
+		Microsoft.Common.CurrentVersion.targets. Directory.Build.targets is loaded in both.
+	- Not the SDK wildcard import of $(MSBuildProjectFile).*.targets: that pattern does not match this file name, and a
+		glob-based import can, under node reuse, still list a file that `dotnet clean` just deleted and fail with MSB4019.
+		An Import with Condition="Exists(...)" checks the disk live at evaluation time and simply skips a missing file.
+
+	Add other repository-wide targets-phase imports here, one Import per line, each guarded by Exists().
+-->
+<Project>
+	<!-- WHY Exists: the file is written during a build and read during evaluation; a missing file must be skipped, not fail. -->
+	<Import Project="$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.targets" Condition=" Exists('$(MSBuildProjectExtensionsPath)ProjectReferenceImports.g.targets') " />
+
+	<!--
+		Another repository-wide targets file that must load with every inner build is added the same way (example name):
+		<Import Project="$(MSBuildThisFileDirectory)MyProduct.Common.targets" Condition=" Exists('$(MSBuildThisFileDirectory)MyProduct.Common.targets') " />
+		Prefer a separate file registered on the same hook property in the root Directory.Build.props when it has its own logic.
+	-->
+</Project>

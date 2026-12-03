@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	MyProduct.Ui
+	A Razor class library: components, pages and static web assets shared by every host that references it. A library that
+	uses ASP.NET Core types (HttpContext, endpoint mapping) takes the shared framework with a FrameworkReference, never a
+	PackageReference to the shared framework itself.
+-->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+	<PropertyGroup>
+		<Description>Razor components and pages of MyProduct, shared by every host.</Description>
+		<!-- Razor Components are not trimming or Native AOT safe (IL2026, IL3050): opt out of the repository default. -->
+		<IsAotCompatible>false</IsAotCompatible>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- WHY no PackageReference to Microsoft.AspNetCore.Components.Web: the shared framework already contains it. -->
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\MyProduct.Client\MyProduct.Client.csproj" />
+	</ItemGroup>
+
+	<!--
+		Only when another project is nested in a folder below this one (Server\, Wasm\): without the exclusion the default globs of
+		this project sweep up the child's files and its obj output, and the build fails with CS0579 and CS0234.
+		The cleaner layout is a sibling folder per project, which needs no exclusion.
+		To use it, uncomment the group and name your nested folders.
+	-->
+	<!--
+	<ItemGroup>
+		<Compile Remove="Server\**\*" />
+		<Content Remove="Server\**\*" />
+		<EmbeddedResource Remove="Server\**\*" />
+		<None Remove="Server\**\*" />
+		<Resource Remove="Server\**\*" />
+	</ItemGroup>
+	-->
+
+	<ItemGroup Label="Package Usings">
+		<Using Include="Microsoft.AspNetCore.Components" />
+		<Using Include="Microsoft.AspNetCore.Components.Web" />
+	</ItemGroup>
+</Project>

@@ -1,0 +1,42 @@
+[
+  {
+    "query": "I added a button with @onclick to Counter.razor in my Blazor Web App but clicking it does nothing. Fix it.",
+    "should_trigger": true
+  },
+  {
+    "query": "Create a Blazor form to edit a customer (name, email) with validation on a statically rendered page.",
+    "should_trigger": true
+  },
+  {
+    "query": "Convert the _CartSummary partial in my Razor Pages app into a view component.",
+    "should_trigger": true
+  },
+  {
+    "query": "My Blazor page loads weather data in OnInitializedAsync and the API gets called twice because of prerendering. Stop the double call.",
+    "should_trigger": true
+  },
+  {
+    "query": "Call a JavaScript chart library from my Blazor component once it has rendered.",
+    "should_trigger": true
+  },
+  {
+    "query": "How do I make browsers pick up a new site.css after deployment from my _Layout.cshtml?",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a LINQ query that groups orders by customer and sums the totals.",
+    "should_trigger": false
+  },
+  {
+    "query": "Add a fixed-window rate limiter to my minimal API endpoints.",
+    "should_trigger": false
+  },
+  {
+    "query": "Centralize the package versions of all our Blazor projects in Directory.Packages.props.",
+    "should_trigger": false
+  },
+  {
+    "query": "Why does my BackgroundService stop the whole host when ExecuteAsync throws?",
+    "should_trigger": false
+  }
+]

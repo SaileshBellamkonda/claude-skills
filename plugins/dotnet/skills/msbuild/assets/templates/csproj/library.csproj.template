@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	MyProduct.Storage
+	A class library: one short sentence on what it owns. Everything shared (target framework, language, analysis, naming,
+	versions, usings, package metadata) comes from the Directory.Build.* layers, so this file only lists what is specific.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<!-- Shown on the package page; a packable project describes itself in one sentence. -->
+		<Description>Stores and retrieves MyProduct records with a typed repository API and dependency-injection extensions.</Description>
+		<!--
+			Uncomment only with a reason, and keep the reason on its own line:
+			<IsAotCompatible>false</IsAotCompatible> because the serializer here is reflection based (IL2026, IL3050).
+		-->
+	</PropertyGroup>
+
+	<!-- Versions come from Directory.Packages.props: no Version attribute here. -->
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Extensions.Options" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\MyProduct.Core\MyProduct.Core.csproj" />
+	</ItemGroup>
+
+	<!-- The prefix and suffix properties keep the test assembly name in step with the naming layer. -->
+	<ItemGroup>
+		<InternalsVisibleTo Include="$(AssemblyNamePrefix)MyProduct.Storage.Tests$(AssemblyNameSuffix)" />
+	</ItemGroup>
+
+	<ItemGroup Label="System Usings">
+		<Using Include="System.Net.Http.Headers" />
+	</ItemGroup>
+
+	<ItemGroup Label="Package Usings">
+		<Using Include="Microsoft.Extensions.Options" />
+	</ItemGroup>
+
+	<ItemGroup Label="Project Usings">
+		<Using Include="Contoso.MyProduct.Storage.Internal" />
+	</ItemGroup>
+</Project>

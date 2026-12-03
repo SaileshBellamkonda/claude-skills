@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+	<!--
+		Intentionally empty. MSBuild stops at the nearest Directory.Build.props, so this file exists to keep a host
+		repository's Directory.Build.props from applying to the file-based scripts in this folder.
+	-->
+</Project>

@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Move all package versions out of our csproj files into central package management.",
+    "should_trigger": true
+  },
+  {
+    "query": "I set IsPackable to false in the csproj but the package metadata from our shared props is still applied. Why?",
+    "should_trigger": true
+  },
+  {
+    "query": "Add the new Billing.Tests project to the .slnx solution and to the CI solution filter.",
+    "should_trigger": true
+  },
+  {
+    "query": "Build the solution in Release and run all the tests.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write an MSBuild target that generates a BuildInfo.cs file before compilation, without rerunning when nothing changed.",
+    "should_trigger": true
+  },
+  {
+    "query": "Where does RootNamespace get its value for src/Billing/Billing.csproj?",
+    "should_trigger": true
+  },
+  {
+    "query": "Refactor this service class to use a primary constructor.",
+    "should_trigger": false
+  },
+  {
+    "query": "Make my Blazor page interactive with the InteractiveServer render mode.",
+    "should_trigger": false
+  },
+  {
+    "query": "How do I annotate this reflection helper with DynamicallyAccessedMembers so the trimmer keeps the properties?",
+    "should_trigger": false
+  },
+  {
+    "query": "Add an EventCallback parameter to the child component so the parent hears when a row is selected.",
+    "should_trigger": false
+  }
+]

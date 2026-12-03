@@ -1,0 +1,127 @@
+{
+  "skill_name": "razor",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "button does nothing static ssr",
+      "prompt": "I added a button with @onclick to Counter.razor in my Blazor Web App but clicking it does nothing. Fix it.",
+      "should_trigger": true,
+      "expected_output": "Diagnoses that the page renders as static SSR, where event handlers never run, and adds an interactive render mode (for example @rendermode InteractiveServer) to the page or app.",
+      "files": [],
+      "expectations": [
+        "Explains that static server rendering does not run event handlers",
+        "Adds an interactive render mode with @rendermode or at the Routes/App level",
+        "Keeps the handler in the @code block or a code-behind partial class"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "static ssr edit form",
+      "prompt": "Create a Blazor form to edit a customer (name, email) with validation on a statically rendered page.",
+      "should_trigger": true,
+      "expected_output": "An EditForm with FormName, a [SupplyParameterFromForm] model property, DataAnnotationsValidator, ValidationMessage per field and an OnValidSubmit handler; antiforgery handled by the framework.",
+      "files": [],
+      "expectations": [
+        "Uses EditForm with a FormName",
+        "The model property is marked [SupplyParameterFromForm]",
+        "Includes DataAnnotationsValidator and ValidationMessage components",
+        "Does not add an interactive render mode just to make the form work"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "partial to view component",
+      "prompt": "Convert the _CartSummary partial in my Razor Pages app into a view component.",
+      "should_trigger": true,
+      "expected_output": "A ViewComponent class with InvokeAsync, a Default.cshtml view under Components/CartSummary, and the call site changed to the <vc:cart-summary> tag helper.",
+      "files": [],
+      "expectations": [
+        "Creates a class deriving from ViewComponent with an InvokeAsync method",
+        "Places the view at Components/<Name>/Default.cshtml under Pages/Shared or Views/Shared",
+        "Invokes it with the vc: tag helper or Component.InvokeAsync"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "prerender double fetch",
+      "prompt": "My Blazor page loads weather data in OnInitializedAsync and the API gets called twice because of prerendering. Stop the double call.",
+      "should_trigger": true,
+      "expected_output": "Persists the prerendered state, with the .NET 10 [PersistentState] attribute or PersistentComponentState, so the interactive render reuses it instead of calling the API again.",
+      "files": [],
+      "expectations": [
+        "Explains that prerendering runs OnInitializedAsync twice",
+        "Uses [PersistentState] or PersistentComponentState to carry the data across",
+        "Does not simply disable prerendering as the only fix"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "js interop after render",
+      "prompt": "Call a JavaScript chart library from my Blazor component once it has rendered.",
+      "should_trigger": true,
+      "expected_output": "Imports a JS module through IJSRuntime in OnAfterRenderAsync when firstRender is true, keeps the IJSObjectReference, and disposes it in DisposeAsync.",
+      "files": [],
+      "expectations": [
+        "Calls JS interop from OnAfterRenderAsync guarded by firstRender",
+        "Uses a JS module import and an IJSObjectReference",
+        "Implements IAsyncDisposable to dispose the module reference"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "layout cache busting",
+      "prompt": "How do I make browsers pick up a new site.css after deployment from my _Layout.cshtml?",
+      "should_trigger": true,
+      "expected_output": "Recommends MapStaticAssets with fingerprinted asset URLs (.NET 9+) or asp-append-version on the link tag helper.",
+      "files": [],
+      "expectations": [
+        "Mentions asp-append-version or MapStaticAssets fingerprinting",
+        "Shows the change in the _Layout.cshtml link element"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss csharp linq",
+      "prompt": "Write a LINQ query that groups orders by customer and sums the totals.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the csharp skill (LINQ), not razor.",
+      "files": [],
+      "expectations": [
+        "The razor skill is not the skill that handles this request; the csharp skill is"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss csharp rate limiting",
+      "prompt": "Add a fixed-window rate limiter to my minimal API endpoints.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the csharp skill (ASP.NET Core minimal APIs and rate limiting), not razor.",
+      "files": [],
+      "expectations": [
+        "The razor skill is not the skill that handles this request; the csharp skill is"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss msbuild central versions",
+      "prompt": "Centralize the package versions of all our Blazor projects in Directory.Packages.props.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the msbuild skill (central package management), not razor.",
+      "files": [],
+      "expectations": [
+        "The razor skill is not the skill that handles this request; the msbuild skill is"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss csharp background service",
+      "prompt": "Why does my BackgroundService stop the whole host when ExecuteAsync throws?",
+      "should_trigger": false,
+      "expected_output": "Belongs to the csharp skill (generic host and hosted services), not razor.",
+      "files": [],
+      "expectations": [
+        "The razor skill is not the skill that handles this request; the csharp skill is"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	MyProduct.Host
+	A thin ASP.NET Core host: it composes the libraries it references and owns the process (Program.cs, configuration files).
+	Reusable wiring belongs in a library, so a consumer can reference that library from their own host instead of copying this one.
+	The folder's Directory.Build.props sets OutputType Exe and IsPackable false for hosts; do not repeat them here.
+-->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+	<PropertyGroup>
+		<!-- ASP.NET Core Razor Components hosting is not trimming or Native AOT safe (IL2026, IL3050): opt out of the repository default. -->
+		<IsAotCompatible>false</IsAotCompatible>
+		<!--
+			Add this property only when every .razor file lives in a referenced Razor library and this host has none of its own:
+			the Web SDK switches the static web asset package on from the host's own Content items, so the interactive JavaScript
+			runtime would answer 404 at run time without it.
+			<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+		-->
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\MyProduct.Ui\MyProduct.Ui.csproj" />
+	</ItemGroup>
+
+	<!-- The Web SDK already imports the common ASP.NET Core namespaces; add a Using only for what this host calls beyond them. -->
+	<ItemGroup Label="Package Usings">
+		<Using Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+	</ItemGroup>
+</Project>

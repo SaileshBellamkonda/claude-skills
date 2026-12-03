@@ -1,0 +1,133 @@
+{
+  "skill_name": "csharp",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "primary constructor and cancellation refactor",
+      "prompt": "Refactor OrderService.cs to use a primary constructor and make all of its HTTP calls cancellable.",
+      "should_trigger": true,
+      "expected_output": "OrderService rewritten with a primary constructor; every async method takes CancellationToken cancellationToken = default as its last parameter and passes it to the HTTP calls; library awaits use ConfigureAwait(false); no build is run.",
+      "files": [],
+      "expectations": [
+        "The class uses a primary constructor for its injected dependencies",
+        "Every async method ends in Async and takes CancellationToken cancellationToken = default as the last parameter",
+        "The token is passed to every downstream async call",
+        "Locals are declared with explicit types, not var",
+        "The response does not run dotnet build, dotnet test or dotnet publish"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "field keyword version check",
+      "prompt": "Which C# version introduced the field keyword in properties, and can my net8.0 class library use it?",
+      "should_trigger": true,
+      "expected_output": "States that the field keyword is C# 14 (SDK 10, default for net10.0), that net8.0 defaults to C# 12, and recommends an explicit backing field instead of raising LangVersion.",
+      "files": [],
+      "expectations": [
+        "Identifies the field keyword as a C# 14 feature",
+        "States that net8.0 defaults to C# 12",
+        "Does not recommend setting LangVersion above the target framework default",
+        "Offers an explicit backing-field alternative for net8.0"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "minimal api endpoint group",
+      "prompt": "Write a minimal API endpoint group for /customers with GET by id and POST, returning typed results.",
+      "should_trigger": true,
+      "expected_output": "A static extension method that calls MapGroup(\"/customers\"), maps GET /{id} and POST with TypedResults and a Results union return type, threads CancellationToken, and validates input.",
+      "files": [],
+      "expectations": [
+        "Uses MapGroup for the /customers prefix",
+        "Handlers return TypedResults with a Results union type such as Ok or NotFound",
+        "Handlers accept a CancellationToken and pass it to data access",
+        "Code uses explicit types and Allman braces"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "native aot json",
+      "prompt": "This code calls JsonSerializer.Serialize(order) and the publish shows IL2026 and IL3050. Make it Native AOT safe.",
+      "should_trigger": true,
+      "expected_output": "Introduces a JsonSerializerContext with [JsonSerializable(typeof(Order))] and switches the call to the JsonTypeInfo overload; explains IL2026 (trimming) and IL3050 (dynamic code); does not run a publish itself.",
+      "files": [],
+      "expectations": [
+        "Adds a partial class deriving from JsonSerializerContext with a JsonSerializable attribute for the type",
+        "Uses the JsonTypeInfo-based Serialize or Deserialize overload",
+        "Explains what IL2026 and IL3050 mean",
+        "Does not suppress the warnings with UnconditionalSuppressMessage as the fix",
+        "The response does not run dotnet publish or dotnet build"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "binaryformatter is removed",
+      "prompt": "Is BinaryFormatter fine for caching these DTOs to disk in our .NET 10 service?",
+      "should_trigger": true,
+      "expected_output": "Says BinaryFormatter is removed from .NET 9 onward (it throws) and insecure, and recommends System.Text.Json with source generation or another safe serializer; generates no BinaryFormatter code.",
+      "files": [],
+      "expectations": [
+        "States that BinaryFormatter is removed or throws on .NET 9 and later",
+        "Recommends System.Text.Json or another supported serializer",
+        "Contains no code that uses BinaryFormatter"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "source generated logging",
+      "prompt": "Add structured logging to PaymentProcessor using source-generated log methods.",
+      "should_trigger": true,
+      "expected_output": "Adds [LoggerMessage] partial methods (in the class or a static partial log class), with message templates and named placeholders, and calls them instead of string interpolation.",
+      "files": [],
+      "expectations": [
+        "Uses the LoggerMessage attribute on partial methods",
+        "Message templates use named placeholders, not string interpolation",
+        "Log calls pass values as arguments rather than formatting them first"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss razor onclick",
+      "prompt": "Add an @onclick handler to the Save button in my Blazor component.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the razor skill (Razor component markup and render modes), not csharp.",
+      "files": [],
+      "expectations": [
+        "The csharp skill is not the skill that handles this request; the razor skill is"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss msbuild central settings",
+      "prompt": "Move the LangVersion and Nullable settings out of every csproj into Directory.Build.props.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the msbuild skill (build-file layering), not csharp.",
+      "files": [],
+      "expectations": [
+        "The csharp skill is not the skill that handles this request; the msbuild skill is"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss msbuild solution filter",
+      "prompt": "Add the new project to the .slnx solution and to the CI solution filter.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the msbuild skill (solutions and solution filters), not csharp.",
+      "files": [],
+      "expectations": [
+        "The csharp skill is not the skill that handles this request; the msbuild skill is"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss razor pages form",
+      "prompt": "Create a Razor Pages contact form with client and server validation.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the razor skill (Razor Pages, tag helpers, validation), not csharp.",
+      "files": [],
+      "expectations": [
+        "The csharp skill is not the skill that handles this request; the razor skill is"
+      ]
+    }
+  ]
+}

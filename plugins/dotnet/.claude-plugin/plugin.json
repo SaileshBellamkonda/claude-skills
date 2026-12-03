@@ -1,0 +1,11 @@
+{
+  "name": "dotnet",
+  "description": "Skills for C#, ASP.NET Core, EF Core, MSBuild and Razor/Blazor development",
+  "version": "0.1.0",
+  "author": {
+    "name": "Sailesh Bellamkonda"
+  },
+  "homepage": "https://github.com/SaileshBellamkonda/claude-skills",
+  "repository": "https://github.com/SaileshBellamkonda/claude-skills",
+  "license": "Apache-2.0"
+}

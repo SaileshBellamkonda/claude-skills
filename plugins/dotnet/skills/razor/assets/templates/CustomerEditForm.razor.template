@@ -1,0 +1,163 @@
+@*
+    CustomerEditForm.razor.template
+
+    Static server-rendered edit form (no @rendermode): works without JavaScript and without a circuit.
+    Copy, drop ".template", rename the component, model and routes.
+
+    Requirements
+      - Program.cs: services.AddRazorComponents(); app.UseAntiforgery(); app.MapRazorComponents<App>();
+        (UseAntiforgery goes after UseAuthentication/UseAuthorization). EditForm renders the antiforgery token itself.
+      - If the app sets a global interactive render mode on Routes, add:
+            @attribute [ExcludeFromInteractiveRouting]
+        so this page stays static SSR (form posts are handled by the server, not a circuit).
+      - FormName must be unique per page. [SupplyParameterFromForm] binds the posted fields to Model; the property must be
+        named like the expression prefix used in the inputs (Model.Name -> "Model.Name").
+      - Placeholders to replace: ICustomerService (FindAsync, UpdateAsync) and the /customers routes.
+      - The nested CustomerModel is only for a self-contained sample: move it to its own .cs file. That is required when
+        the app calls AddValidation() / uses [ValidatableType] (.NET 10): the validation source generator reads C# files,
+        not .razor files.
+      - NavigationManager.NotFound() needs .NET 10; on .NET 8-9 return a NotFound page instead.
+      - Server validation only: static SSR gives no live field validation between requests (.NET 10).
+      - Localize the messages with IStringLocalizer / resource types (see references/localization.md).
+      - Performance: static SSR sends HTML only (no circuit, no component bundle). Bind a small input model, not the
+        entity: it also prevents overposting (map only the allowed fields in SaveAsync).
+
+    Accessibility (see references/accessibility.md)
+      - Every input has a <label for> and an id; hints and errors are linked with aria-describedby.
+      - The error summary sits in a live region wrapper that is always rendered; after an invalid post it gets
+        tabindex="-1" and autofocus so keyboard and screen reader users land on it. autofocus applies on a full page load;
+        with enhanced form handling (Enhance) verify it, or remove Enhance.
+      - Required fields say "(required)" in text and carry aria-required="true".
+*@
+@page "/customers/{Id:int}/edit"
+@using System.ComponentModel.DataAnnotations
+@inject ICustomerService Customers
+@inject NavigationManager Navigation
+
+<PageTitle>Edit customer</PageTitle>
+
+<h1 id="customer-form-title">Edit customer</h1>
+
+@if (Model is not null)
+{
+    <EditForm Model="Model"
+              FormName="edit-customer"
+              OnValidSubmit="SaveAsync"
+              OnInvalidSubmit="ShowErrors"
+              Enhance
+              aria-labelledby="customer-form-title">
+        <DataAnnotationsValidator />
+
+        <div class="error-summary" role="alert" aria-atomic="true" tabindex="-1" autofocus="@_hasErrors">
+            <ValidationSummary />
+        </div>
+
+        <div class="field">
+            <label for="customer-name">Name <span class="required">(required)</span></label>
+            <InputText id="customer-name"
+                       @bind-Value="Model!.Name"
+                       autocomplete="name"
+                       aria-required="true"
+                       aria-describedby="customer-name-error" />
+            <ValidationMessage id="customer-name-error" For="() => Model!.Name" />
+        </div>
+
+        <div class="field">
+            <label for="customer-email">Email address <span class="required">(required)</span></label>
+            <InputText id="customer-email"
+                       type="email"
+                       @bind-Value="Model!.Email"
+                       autocomplete="email"
+                       aria-required="true"
+                       aria-describedby="customer-email-hint customer-email-error" />
+            <p id="customer-email-hint" class="hint">We send order confirmations to this address.</p>
+            <ValidationMessage id="customer-email-error" For="() => Model!.Email" />
+        </div>
+
+        <div class="field">
+            <label for="customer-phone">Phone number</label>
+            <InputText id="customer-phone"
+                       type="tel"
+                       @bind-Value="Model!.Phone"
+                       autocomplete="tel"
+                       aria-describedby="customer-phone-hint customer-phone-error" />
+            <p id="customer-phone-hint" class="hint">Optional. Include the country code.</p>
+            <ValidationMessage id="customer-phone-error" For="() => Model!.Phone" />
+        </div>
+
+        <div class="field">
+            <label>
+                <InputCheckbox @bind-Value="Model!.AcceptsMarketing" />
+                Send me product news
+            </label>
+        </div>
+
+        <div class="actions">
+            <button type="submit">Save changes</button>
+            <a href="/customers/@Id">Cancel</a>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    // Cascaded during static SSR only; null when the component runs interactively.
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    // On GET the model is loaded below; on POST the framework fills it from the form fields.
+    [SupplyParameterFromForm]
+    private CustomerModel? Model { get; set; }
+
+    private bool _hasErrors;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Model is not null)
+        {
+            return;
+        }
+
+        CancellationToken cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+        Model = await Customers.FindAsync(Id, cancellationToken);
+
+        if (Model is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    private void ShowErrors()
+    {
+        _hasErrors = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        CancellationToken cancellationToken = HttpContext?.RequestAborted ?? CancellationToken.None;
+
+        await Customers.UpdateAsync(Id, Model!, cancellationToken);
+
+        // Post/redirect/get: a refresh must not resubmit the form.
+        Navigation.NavigateTo($"/customers/{Id}?saved=true");
+    }
+
+    // Move to CustomerModel.cs when using AddValidation() or [ValidatableType].
+    public sealed class CustomerModel
+    {
+        [Required(ErrorMessage = "Enter the customer's name.")]
+        [StringLength(100, ErrorMessage = "The name must be 100 characters or fewer.")]
+        public string? Name { get; set; }
+
+        [Required(ErrorMessage = "Enter an email address.")]
+        [EmailAddress(ErrorMessage = "Enter an email address in the format name@example.com.")]
+        public string? Email { get; set; }
+
+        [Phone(ErrorMessage = "Enter a valid phone number, for example +1 555 0100.")]
+        public string? Phone { get; set; }
+
+        public bool AcceptsMarketing { get; set; }
+    }
+}

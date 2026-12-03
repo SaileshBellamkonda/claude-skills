@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	src/Directory.Build.props
+	Folder-level overrides for every project below this folder (copy it to any folder that needs different defaults).
+
+	Purpose:
+	- Import the parent Directory.Build.props chain so the repository defaults still apply.
+	- Override or add settings for this folder only: namespace source name, packability, documentation, opt-in flags.
+
+	Import Logic:
+	- MSBuild imports only the nearest Directory.Build.props above a project, so this file imports its parent explicitly
+		and first. GetPathOfFileAbove starts one folder up, so the chain walks parent by parent up to the repository root.
+	- Assignments below are unconditional: the parent has already set the default, so a '$(X)' == '' guard would never fire.
+		A csproj still wins over this file because the project body is evaluated after every Directory.Build.props.
+-->
+<Project>
+	<!-- Import the parent Directory.Build.props chain (must be the first element) -->
+	<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+	<!-- WHY unconditional: the root default is already set; a nested file simply assigns the folder value. -->
+	<PropertyGroup Label="Folder defaults">
+		<!-- All projects below share one namespace instead of one per project name: MyProduct.Storage.Sql becomes Contoso.MyProduct. -->
+		<MSBuildProjectNameForNamespace>MyProduct</MSBuildProjectNameForNamespace>
+		<!-- Shipped libraries carry IntelliSense, and the compiler enforces missing XML comments (CS1591). -->
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+	</PropertyGroup>
+
+	<!-- WHY a name segment: a convention in the project name selects the group without a per-project setting. -->
+	<PropertyGroup Label="Name-based overrides" Condition=" $(MSBuildProjectName.EndsWith('.Tests')) ">
+		<IsPackable>false</IsPackable>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+	</PropertyGroup>
+
+	<!-- WHY the folder: a flag set here reaches every project below, and BeforeMicrosoftNETSdkTargets.props reacts to it. -->
+	<PropertyGroup Label="Opt-in flags">
+		<UseOptions>true</UseOptions>
+	</PropertyGroup>
+</Project>

@@ -1,0 +1,290 @@
+# Logging, Diagnostics and Telemetry
+
+ILogger and structured logging, the LoggerMessage source generator, redaction, Activity tracing, Meter metrics, OpenTelemetry wiring, EventSource and the diagnostics tools.
+Applies to: .NET 5–11
+
+## Contents
+
+- [ILogger basics](#ilogger-basics)
+- [LoggerMessage source generator](#loggermessage-source-generator)
+- [Scopes](#scopes)
+- [Filtering and providers](#filtering-and-providers)
+- [Redaction and compliance](#redaction-and-compliance)
+- [Tracing with Activity](#tracing-with-activity)
+- [Metrics with Meter](#metrics-with-meter)
+- [OpenTelemetry wiring](#opentelemetry-wiring)
+- [EventSource and EventPipe](#eventsource-and-eventpipe)
+- [Diagnostics tools](#diagnostics-tools)
+- [Health checks](#health-checks)
+- [Additions by release](#additions-by-release)
+- [Sources](#sources)
+
+## ILogger basics
+
+Inject `ILogger<T>` (the category is the full type name of `T`). Inject `ILoggerFactory` only to create loggers with a computed category.
+
+| Level | Typical use |
+|---|---|
+| `Trace`, `Debug` | Development detail; may contain sensitive data; off in production |
+| `Information` | Normal flow milestones |
+| `Warning` | Unexpected but handled |
+| `Error` | Operation failed; always pass the exception |
+| `Critical` | Process or data-integrity threatening |
+
+Rules:
+
+- Use message templates with named placeholders, not interpolation: `logger.LogInformation("Order {OrderId} shipped", orderId);`. The template is a constant, values stay as structured properties, and filtering and indexing work.
+- Never write `logger.LogInformation($"Order {orderId}")`; it allocates every time and loses structure (analyzers CA2254 and CA1848 flag it).
+- Pass exceptions as the first argument: `logger.LogError(ex, "Import failed for {File}", file);`.
+- Do not log secrets, tokens, passwords or personal data; see [Redaction and compliance](#redaction-and-compliance) and [../style/security.md](../style/security.md).
+- Guard expensive argument computation: `if (logger.IsEnabled(LogLevel.Debug)) { ... }`. Analyzer CA1873 flags potentially expensive arguments (from `.NET 11` it reports only Information level and below and names the reason).
+- Placeholders bind by position, not name; keep argument order identical to the template.
+- Avoid logging in tight loops at `Information`; log batches or counts.
+
+## LoggerMessage source generator
+
+`[LoggerMessage]` (`.NET 6`) generates the implementation of a `partial` method. It removes boxing and temporary allocations, caches the parsed template, produces compile-time diagnostics and is trim and AOT friendly (no reflection).
+
+```csharp
+public sealed partial class ImportService(ILogger<ImportService> logger)
+{
+    [LoggerMessage(EventId = 1001, Level = LogLevel.Information, Message = "Imported {Count} rows from {File}")]
+    private partial void LogImported(int count, string file);
+
+    [LoggerMessage(EventId = 1002, Level = LogLevel.Error, Message = "Import failed for {File}")]
+    private partial void LogFailed(Exception exception, string file);
+
+    [LoggerMessage(EventId = 1003, Message = "Retry {Attempt}")]
+    private partial void LogRetry(LogLevel level, int attempt);   // dynamic level
+}
+```
+
+- Constraints: the method is `partial` and returns `void`; names and parameter names must not start with an underscore; no `params`, `scoped`, `out` or `ref struct` parameters. A `static` method needs an `ILogger` parameter (use `this ILogger logger` for an extension method).
+- The first `ILogger`, `LogLevel` and `Exception` parameters are special; later ones are ordinary template values. Do not put a placeholder for the exception in the template.
+- Template placeholders match parameter names case-insensitively (`{File}` binds `file`). Parameters without a placeholder raise SYSLIB1015 and appear only in structured state.
+- Instance methods take the logger from an `ILogger` field; since `.NET 9` also from an `ILogger` primary-constructor parameter (the field wins when both exist).
+- Constructor overloads (`.NET 8`): `LoggerMessage(LogLevel level, string message)`, `(LogLevel level)`, `(string message)`; the event id is generated if omitted. `EventName` sets the event name.
+- Use unique event ids per category (the generator warns on duplicates); reserve ranges per component.
+- Generic logging methods are supported `.NET 11`, mainly to avoid boxing; `allows ref struct` is not (SYSLIB1011).
+- Format specifiers work: `"Value is {Value:E}"`.
+- Prefer the generator for every hot or repeated message; `LoggerMessage.Define` supports at most six parameters and no dynamic level.
+- In Native AOT projects use the generator exclusively; see [../aot/aot-friendly-patterns.md](../aot/aot-friendly-patterns.md).
+
+## Scopes
+
+`logger.BeginScope` attaches properties to every entry written inside the `using` block (providers must have scopes enabled, for example `IncludeScopes` on the console formatter).
+
+```csharp
+using (logger.BeginScope(new Dictionary<string, object> { ["OrderId"] = orderId }))
+{
+    LogProcessing();   // entries carry OrderId
+}
+```
+
+- Scope state flows with `AsyncLocal`; it follows `await`s but not work started on unrelated queues.
+- Keep scopes small and stable; do not allocate a scope per tiny operation on a hot path.
+- Activities (below) also flow into logs through `ActivityTrackingOptions` when configured, giving trace and span ids per entry.
+
+## Filtering and providers
+
+```json
+{
+  "Logging": {
+    "LogLevel": { "Default": "Information", "Microsoft": "Warning", "System.Net.Http": "Warning" },
+    "Console": { "LogLevel": { "Default": "Information" } }
+  }
+}
+```
+
+```csharp
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole();
+builder.Logging.AddFilter("MyApp.Noisy", LogLevel.Warning);
+```
+
+- The default host adds Console, Debug, EventSource and (Windows) EventLog providers; configuration under `Logging:` is read automatically and reloads for file providers.
+- Provider-specific sections override `Logging:LogLevel` for that provider; the most specific category prefix wins.
+- Production: structured output (`AddJsonConsole`) to stdout and let the platform ship it. Third-party sinks (Serilog and similar) plug in through `ILoggerFactory`; keep call sites on `ILogger<T>`.
+- Unit tests: `NullLogger<T>.Instance`, or a fake provider; see [../style/testing.md](../style/testing.md).
+
+## Redaction and compliance
+
+Packages: `Microsoft.Extensions.Compliance.Abstractions` (data classification types), `Microsoft.Extensions.Compliance.Redaction` (redactors, `AddRedaction`), `Microsoft.Extensions.Telemetry` (`EnableRedaction` for logging).
+
+1. Define a taxonomy of `DataClassification` values (for example `Private`, `Personal`, `Public`), exposed as attributes you can place on log parameters.
+2. Register redactors per classification: `services.AddRedaction(b => b.SetRedactor<StarRedactor>(Taxonomy.Private));`.
+3. Enable it in logging: `builder.Logging.EnableRedaction();`.
+4. Mark sensitive parameters of `[LoggerMessage]` methods with the classification attribute.
+
+```csharp
+[LoggerMessage(0, LogLevel.Information, "User SSN: {SSN}")]
+public static partial void LogUser(this ILogger logger, [Taxonomy.Private] string SSN);   // prints "User SSN: ****"
+```
+
+- Built-in redactors: `ErasingRedactor` (the default fallback; replaces with an empty string) and `HmacRedactor` (HMAC-SHA256 with `KeyId`; still experimental, warning EXTEXP0002). Keys must be secret, base64, at least 44 characters, and rotated.
+- Custom redactors derive from `Redactor` (`GetRedactedLength`, `Redact`); a custom `IRedactorProvider` can replace the default provider.
+- `[LogProperties]` (with `[TagName]` and `[LogPropertyIgnore]`; namespace `Microsoft.Extensions.Logging`, package `Microsoft.Extensions.Telemetry.Abstractions`) logs the public properties of a complex parameter as tags (`OmitReferenceName`, `SkipNullProperties`, `Transitive` options). The API reference shows experimental markers on parts of this surface, so expect an experimental-diagnostic warning and verify the exact ID before suppressing it.
+- Redaction operates on strings, so classify scalar values; do not rely on it for object graphs.
+- Redaction is a safety net. The first rule remains: do not put secrets into log arguments.
+
+## Tracing with Activity
+
+`System.Diagnostics.ActivitySource` and `Activity` are the .NET model of OpenTelemetry spans; no extra package is needed to emit them.
+
+```csharp
+public sealed class OrderProcessor
+{
+    private static readonly ActivitySource s_source = new("MyApp.Orders", "1.0.0");
+
+    public async Task ProcessAsync(int orderId, CancellationToken cancellationToken)
+    {
+        using Activity? activity = s_source.StartActivity("ProcessOrder", ActivityKind.Internal);
+        activity?.SetTag("order.id", orderId);
+        try
+        {
+            await SubmitAsync(orderId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
+            throw;
+        }
+    }
+}
+```
+
+- `StartActivity` returns `null` when nobody listens; always use `activity?.`.
+- Create one static `ActivitySource` per component; its name is what exporters subscribe to.
+- `Activity.Current` flows through `AsyncLocal`; parent and child spans link automatically, and `HttpClient` and ASP.NET Core propagate W3C `traceparent` headers.
+- Use `ActivityKind.Client`, `Server`, `Producer`, `Consumer` for remote operations; follow OpenTelemetry semantic-convention tag names.
+- Keep tags low in cardinality and free of secrets or personal data.
+- `Activity.AddLink` after creation `.NET 9`; `ActivitySourceOptions` and `TelemetrySchemaUrl` (also on `Meter`) `.NET 10`.
+- `.NET 10`: out-of-process serialization now includes activity events and links; rate-limited sampling of root activities is available (`[AS]*/-ParentRateLimitingSampler(100)` in `FilterAndPayloadSpecs`).
+- `.NET 11`: `AddTracing` in `Microsoft.Extensions.Diagnostics` with `EnableTracing` and `DisableTracing` rules (also from configuration); `ActivitySourceFactory` is new and `ActivitySource` is unsealed.
+
+## Metrics with Meter
+
+`System.Diagnostics.Metrics`.
+
+| Instrument | Use |
+|---|---|
+| `Counter<T>` | Monotonic count (requests, errors) |
+| `UpDownCounter<T>` | Value that rises and falls (queue depth changes) |
+| `Histogram<T>` | Distributions (latency, sizes) |
+| `ObservableCounter<T>`, `ObservableUpDownCounter<T>`, `ObservableGauge<T>` | Sampled through a callback |
+| `Gauge<T>` `.NET 9` | Record a non-additive value when it changes |
+
+```csharp
+public sealed class OrderMetrics
+{
+    private readonly Counter<long> _orders;
+    private readonly Histogram<double> _duration;
+
+    public OrderMetrics(IMeterFactory meterFactory)
+    {
+        Meter meter = meterFactory.Create("MyApp.Orders");   // IMeterFactory: .NET 8
+        _orders = meter.CreateCounter<long>("myapp.orders.created", unit: "{order}");
+        _duration = meter.CreateHistogram<double>("myapp.orders.duration", unit: "s");
+    }
+
+    public void Created(string channel) => _orders.Add(1, new KeyValuePair<string, object?>("channel", channel));
+
+    public void Timed(double seconds) => _duration.Record(seconds);
+}
+```
+
+- Register the factory with `services.AddMetrics()` (included by the default host) and create meters through `IMeterFactory` so tests and containers get isolated meters; `new Meter(...)` is for static, process-wide instrumentation.
+- Names: lower-case, dot separated, with units (`s`, `By`, `{request}`). Tags must have bounded cardinality; never tag with user ids, URLs or exception messages.
+- `MeterOptions` and instrument tags are available `.NET 8`; use `TagList` to avoid allocations on hot paths.
+- Test with `MetricCollector<T>` (`Microsoft.Extensions.Diagnostics.Testing`) `.NET 8`.
+- Out-of-process listeners can use wildcards such as `MyApp*` `.NET 9`.
+- `MemoryCache` built-in metrics (`TrackStatistics = true`): see [caching-resilience.md](caching-resilience.md) `.NET 11`.
+
+## OpenTelemetry wiring
+
+OpenTelemetry for .NET is third-party (CNCF); versions are independent of the runtime. Typical packages: `OpenTelemetry.Extensions.Hosting`, `OpenTelemetry.Exporter.OpenTelemetryProtocol`, `OpenTelemetry.Instrumentation.AspNetCore`, `OpenTelemetry.Instrumentation.Http`, `OpenTelemetry.Instrumentation.Runtime`.
+
+```csharp
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService("orders-api"))
+    .WithTracing(t => t
+        .AddSource("MyApp.Orders")
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation())
+    .WithMetrics(m => m
+        .AddMeter("MyApp.Orders")
+        .AddAspNetCoreInstrumentation()
+        .AddRuntimeInstrumentation())
+    .UseOtlpExporter();   // endpoint and headers come from OTEL_EXPORTER_OTLP_* variables
+```
+
+- Each `ActivitySource` and `Meter` must be added by name; unlisted sources produce nothing.
+- Configure through standard environment variables (`OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_TRACES_SAMPLER`) so deployment, not code, chooses the backend.
+- Sample in production for high-volume services; log correlation comes from `Activity.Current` trace ids.
+- Native AOT: check each instrumentation package's AOT status before enabling it in an AOT app.
+
+## EventSource and EventPipe
+
+`System.Diagnostics.Tracing.EventSource` is the low-overhead ETW and EventPipe event mechanism used by the runtime (GC, thread pool, `System.Net.Http`, `System.Runtime` counters).
+
+```csharp
+[EventSource(Name = "MyApp-Orders")]
+public sealed class OrdersEventSource : EventSource
+{
+    public static readonly OrdersEventSource Log = new();
+
+    [Event(1, Level = EventLevel.Informational)]
+    public void OrderShipped(int orderId) => WriteEvent(1, orderId);
+}
+```
+
+- Consume in-process with `EventListener`; out-of-process with EventPipe, which needs no restart or special privileges.
+- Start EventPipe at launch with environment variables: `DOTNET_EnableEventPipe=1`, `DOTNET_EventPipeConfig=<provider:keywords:level>`, `DOTNET_EventPipeOutputPath=<file>.nettrace`.
+- Prefer `ActivitySource` and `Meter` for application telemetry; use `EventSource` for runtime-level or library diagnostics that must be near zero cost when disabled.
+- `Microsoft-Diagnostics-DiagnosticSource` is the event source that serializes `Activity` and `Meter` data to out-of-process tools.
+
+## Diagnostics tools
+
+Install as .NET tools: `dotnet tool install --global dotnet-counters` (or run one-shot with `dotnet tool exec` or `dnx` since `.NET 10`).
+
+| Tool | Command | Use |
+|---|---|---|
+| `dotnet-counters` | `monitor`, `collect` | Live and recorded runtime and `Meter` metrics (`System.Runtime`, `Microsoft.AspNetCore.Hosting`, custom meters) |
+| `dotnet-trace` | `collect`, `convert` | CPU sampling and event traces (`.nettrace`, convert to speedscope or Chromium format) |
+| `dotnet-dump` | `collect`, `analyze` | Full process dumps and `dumpheap`, `clrstack` analysis |
+| `dotnet-gcdump` | `collect` | Managed heap snapshot for leak hunting (no native memory) |
+| `dotnet-monitor` | service | Expose traces, dumps and metrics over HTTP in containers |
+| `dotnet-stack` | `report` | Managed stacks of a live process (deadlock triage) |
+
+- Find the target with `dotnet-counters ps`; the tools attach through a diagnostic IPC channel. In containers, share the `/tmp` diagnostic socket directory or use `dotnet-monitor`.
+- Production crash capture: `DOTNET_DbgEnableMiniDump=1` with `DOTNET_DbgMiniDumpType`; `.NET 11` adds in-process crash reports (`DOTNET_EnableCrashReport=1` or `DOTNET_EnableCrashReportOnly=1`) on Linux and macOS.
+- `DOTNET_EnableDiagnostics=0` disables the diagnostic channel; leave it enabled unless policy requires otherwise.
+- Memory and GC investigations: [memory-spans-performance.md](memory-spans-performance.md).
+
+## Health checks
+
+Liveness and readiness endpoints, `IHealthCheck` and publishing are ASP.NET Core concerns: see [../aspnetcore/errors-problem-details-health.md](../aspnetcore/errors-problem-details-health.md).
+
+## Additions by release
+
+| Release | Logging, diagnostics, telemetry |
+|---|---|
+| .NET 6 | `[LoggerMessage]` generator |
+| .NET 8 | `IMeterFactory`, `MeterOptions` and tags, `LoggerMessage` constructor overloads, `MetricCollector<T>` |
+| .NET 9 | `Gauge<T>`, `Activity.AddLink`, out-of-process meter wildcards, `ILogger` primary-constructor support in the generator |
+| .NET 10 | `ActivitySourceOptions`, `TelemetrySchemaUrl`, activity events and links out of process, rate-limited trace sampling |
+| .NET 11 | `AddTracing` rules, `ActivitySourceFactory`, generic `[LoggerMessage]` methods, CA1873 refinements, in-process crash reports |
+
+## Sources
+
+- [Compile-time logging source generation](https://learn.microsoft.com/en-us/dotnet/core/extensions/logging/source-generation)
+- [Data redaction in .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/data-redaction)
+- [What's new in .NET 8 runtime](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-8/runtime)
+- [What's new in .NET libraries for .NET 9](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-9/libraries)
+- [What's new in .NET libraries for .NET 10](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries)
+- [What's new in .NET libraries for .NET 11](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/libraries)
+- [What's new in .NET 11 runtime](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime)
+- [What's new in the SDK and tooling for .NET 11](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/sdk)
+- [OpenTelemetry .NET](https://opentelemetry.io/docs/languages/dotnet/)
+
+Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

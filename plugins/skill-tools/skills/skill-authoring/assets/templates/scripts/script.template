@@ -1,0 +1,16 @@
+{{COMMENT}} script.template
+{{COMMENT}} Generic starter script for any language. new_skill.py fills it from a language profile: comment prefix,
+{{COMMENT}} shebang, header lines, run command and starter body (see assets/script-languages.json).
+{{COMMENT}} Copy, drop .template, rename.
+
+{{SHEBANG}}
+{{COMMENT}} {{SCRIPT_FILE}} - TODO: one line on what this script does and why a script beats instructions here.
+{{COMMENT}}
+{{PROFILE_HEADER}}
+{{COMMENT}} Requires: {{REQUIRES}}. No network access, no secrets, no files beyond its arguments.
+{{COMMENT}}
+{{COMMENT}} Usage:  {{USAGE}}
+{{COMMENT}} Output: one line per input file, "path: N lines"; a missing file is reported and counts as a finding.
+{{COMMENT}} Exit codes: 0 ok; 1 findings (a missing file); 64 usage.
+
+{{BODY}}

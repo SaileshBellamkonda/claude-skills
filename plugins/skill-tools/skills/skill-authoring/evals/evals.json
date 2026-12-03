@@ -1,0 +1,129 @@
+{
+  "skill_name": "skill-authoring",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "create a new skill with scripts in two languages",
+      "prompt": "Create a new skill for our team that reviews Contoso invoice PDFs and flags totals that do not add up. We want a small bash wrapper, with the parsing done in TypeScript.",
+      "should_trigger": true,
+      "expected_output": "Scaffolds the folder with new_skill.py and both languages (--lang bash,typescript or two --lang options), so each script gets a starter, an allowed-tools rule and a Scripts row; writes a one-line description and routing table, adds references with Sources and Verified lines, writes evals with near misses from sibling skills, then lints to zero errors.",
+      "files": [],
+      "expectations": [
+        "The skill is scaffolded with new_skill.py rather than created by hand, with bash and typescript both passed to --lang",
+        "SKILL.md has one allowed-tools Bash rule per script, each written exactly like the command in the body, and Requirements or compatibility name both runtimes",
+        "The description is one line of at most 1024 characters, has no angle brackets and contains a Use when clause",
+        "The work ends with lint_skill.py reporting 0 errors"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "add a reference file with sources",
+      "prompt": "Add a reference file to my csv-tools skill about handling quoted fields, with sources, and make it end the way the other references do.",
+      "should_trigger": true,
+      "expected_output": "Creates references/quoted-fields.md in the house layout with Contents, Sources limited to official URLs and a final Verified line, then adds a routing row in SKILL.md.",
+      "files": [],
+      "expectations": [
+        "The new file has Title, summary, Applies to, Contents, body and Sources in that order",
+        "The last line reads Verified against <tool> <version> on YYYY-MM-DD.",
+        "SKILL.md gets a routing row with a Load when trigger that links to the new file"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "write trigger and output evals",
+      "prompt": "Write trigger and output evals for the release-notes skill in the skill-creator format, about ten of them.",
+      "should_trigger": true,
+      "expected_output": "Writes evals/evals.json with about 6 should-trigger evals and 4 near misses taken from sibling skills, and generates trigger-evals.json so it mirrors evals.json.",
+      "files": [],
+      "expectations": [
+        "evals.json has skill_name, sequential ids and the fields prompt, should_trigger, expected_output, files and expectations",
+        "The near misses are named near miss followed by the sibling skill and share a keyword with the skill",
+        "trigger-evals.json has the same count and order and each query equals the matching prompt"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "review a skill against the standard",
+      "prompt": "Review the deploy-helper skill against our skill standards, fix whatever the linter reports, and make its PowerShell check script run without a permission prompt.",
+      "should_trigger": true,
+      "expected_output": "Runs lint_skill.py on the skill, fixes every error first and then the warnings, invokes the PowerShell script as pwsh -NoProfile -NonInteractive -File through the skill-directory variable with a matching allowed-tools rule, and re-runs the linter until it reports 0 errors.",
+      "files": [],
+      "expectations": [
+        "lint_skill.py is run on the skill folder before and after the edits",
+        "Errors are fixed before warnings and the final run reports 0 errors",
+        "The PowerShell script is invoked through pwsh with the skill-directory variable, and an allowed-tools Bash rule is written exactly the same way",
+        "Fixes keep the SKILL.md body at 220 lines or fewer"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "port skills to a central repo",
+      "prompt": "Port these three skills from our old repository into the central skills repo without leaving any repo-specific paths or names behind.",
+      "should_trigger": true,
+      "expected_output": "Copies each skill folder whole, replaces repo names and paths with Contoso and MyProduct placeholders, makes cross-skill mentions conditional, and lints with --forbid patterns for the old repo's tokens until there are no matches.",
+      "files": [],
+      "expectations": [
+        "The lint run uses --forbid patterns for the old repository's names and paths",
+        "Cross-skill mentions are rewritten as conditional (when that skill is installed)",
+        "Each skill is committed separately"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "fix sources footers and verified dates",
+      "prompt": "Half of my skill's reference files have no Sources section and the verified dates are stale. Fix the footers.",
+      "should_trigger": true,
+      "expected_output": "Lints the references, re-reads the official sources for each file, adds the missing Sources sections and updates the Verified line only for files it re-read.",
+      "files": [],
+      "expectations": [
+        "Every reference ends with a Sources section and a Verified against line",
+        "A Verified date is changed only after the file's sources were re-read",
+        "Sources list official URLs only"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss plan create multi group plan",
+      "prompt": "Create a multi-group implementation plan for moving the Billing service to the new message queue, with tasks and verify steps for each group.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-create skill (implementation plans), not skill-authoring.",
+      "files": [],
+      "expectations": [
+        "The skill-authoring skill is not the skill that handles this request; the plan-create skill is"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss update-config hook running a lint script",
+      "prompt": "Add a PreToolUse hook to our settings.json that runs a lint script before every Bash command Claude runs.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the update-config skill (Claude Code settings and hooks), not skill-authoring.",
+      "files": [],
+      "expectations": [
+        "The skill-authoring skill is not the skill that handles this request; the update-config skill is"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss init project instructions",
+      "prompt": "Write a CLAUDE.md for this repo that lists the build, test and lint commands for each language we use.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the init skill (project CLAUDE.md instructions), not skill-authoring.",
+      "files": [],
+      "expectations": [
+        "The skill-authoring skill is not the skill that handles this request; the init skill is"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss plan execute resume plan set",
+      "prompt": "Resume the plan set where we stopped yesterday and run the next group of tasks for the skills migration.",
+      "should_trigger": false,
+      "expected_output": "Belongs to the plan-execute skill (running an existing plan set), not skill-authoring.",
+      "files": [],
+      "expectations": [
+        "The skill-authoring skill is not the skill that handles this request; the plan-execute skill is"
+      ]
+    }
+  ]
+}

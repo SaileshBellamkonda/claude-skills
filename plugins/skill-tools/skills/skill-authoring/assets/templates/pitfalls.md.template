@@ -1,0 +1,32 @@
+<!--
+pitfalls.md.template
+Mandatory references file: common mistakes, each with the fix and the file that explains it.
+Copy, drop .template, rename.
+-->
+# {{TITLE}} pitfalls
+
+Frequent mistakes, each with the fix and the reference that explains it.
+
+Applies to: TODO: tool and version range
+
+## Contents
+
+- [How to use this list](#how-to-use-this-list)
+- [First category](#first-category)
+- [Sources](#sources)
+
+## How to use this list
+
+Each row is **Mistake**, **Fix**, **Link**. Scan the category that matches the task before reviewing or fixing.
+
+## First category
+
+| Mistake | Fix | Link |
+|---|---|---|
+| TODO: a concrete mistake, with the symptom it causes | TODO: the exact fix | [overview.md](overview.md) |
+
+## Sources
+
+- TODO: official URL
+
+Verified against TODO: tool and version on {{DATE}}.

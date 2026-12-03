@@ -1,0 +1,115 @@
+{
+  "skill_name": "{{SKILL_NAME}}",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "should trigger 1",
+      "prompt": "TODO: realistic request 1 that should trigger {{SKILL_NAME}}",
+      "should_trigger": true,
+      "expected_output": "TODO: what Claude does and produces.",
+      "files": [],
+      "expectations": [
+        "TODO: one observable check"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "should trigger 2",
+      "prompt": "TODO: realistic request 2 that should trigger {{SKILL_NAME}}",
+      "should_trigger": true,
+      "expected_output": "TODO: what Claude does and produces.",
+      "files": [],
+      "expectations": [
+        "TODO: one observable check"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "should trigger 3",
+      "prompt": "TODO: realistic request 3 that should trigger {{SKILL_NAME}}",
+      "should_trigger": true,
+      "expected_output": "TODO: what Claude does and produces.",
+      "files": [],
+      "expectations": [
+        "TODO: one observable check"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "should trigger 4",
+      "prompt": "TODO: realistic request 4 that should trigger {{SKILL_NAME}}",
+      "should_trigger": true,
+      "expected_output": "TODO: what Claude does and produces.",
+      "files": [],
+      "expectations": [
+        "TODO: one observable check"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "should trigger 5",
+      "prompt": "TODO: realistic request 5 that should trigger {{SKILL_NAME}}",
+      "should_trigger": true,
+      "expected_output": "TODO: what Claude does and produces.",
+      "files": [],
+      "expectations": [
+        "TODO: one observable check"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "should trigger 6",
+      "prompt": "TODO: realistic request 6 that should trigger {{SKILL_NAME}}",
+      "should_trigger": true,
+      "expected_output": "TODO: what Claude does and produces.",
+      "files": [],
+      "expectations": [
+        "TODO: one observable check"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss sibling 1",
+      "prompt": "TODO: near-miss request 1 that belongs to a sibling skill",
+      "should_trigger": false,
+      "expected_output": "TODO: names the sibling skill that handles this request.",
+      "files": [],
+      "expectations": [
+        "TODO: the {{SKILL_NAME}} skill is not the skill that handles this request; the sibling skill is"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss sibling 2",
+      "prompt": "TODO: near-miss request 2 that belongs to a sibling skill",
+      "should_trigger": false,
+      "expected_output": "TODO: names the sibling skill that handles this request.",
+      "files": [],
+      "expectations": [
+        "TODO: the {{SKILL_NAME}} skill is not the skill that handles this request; the sibling skill is"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss sibling 3",
+      "prompt": "TODO: near-miss request 3 that belongs to a sibling skill",
+      "should_trigger": false,
+      "expected_output": "TODO: names the sibling skill that handles this request.",
+      "files": [],
+      "expectations": [
+        "TODO: the {{SKILL_NAME}} skill is not the skill that handles this request; the sibling skill is"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss sibling 4",
+      "prompt": "TODO: near-miss request 4 that belongs to a sibling skill",
+      "should_trigger": false,
+      "expected_output": "TODO: names the sibling skill that handles this request.",
+      "files": [],
+      "expectations": [
+        "TODO: the {{SKILL_NAME}} skill is not the skill that handles this request; the sibling skill is"
+      ]
+    }
+  ]
+}

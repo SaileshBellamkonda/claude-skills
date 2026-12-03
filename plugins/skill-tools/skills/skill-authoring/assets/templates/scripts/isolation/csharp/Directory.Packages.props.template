@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Directory.Packages.props.template
+	Empty on purpose: it keeps a host repository's central package versions from applying to the file-based scripts in
+	this folder. Scripts that need a package pin it inline with #:package Name@Version.
+	Copy, drop .template, rename.
+-->
+<Project>
+	<!--
+		Intentionally empty.
+	-->
+</Project>

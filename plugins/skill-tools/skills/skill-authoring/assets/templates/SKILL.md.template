@@ -1,0 +1,64 @@
+<!--
+SKILL.md.template
+Starter SKILL.md in the house section order for a new skill. Frontmatter must be line 1 of the real file, so delete
+this comment block after copying.
+Copy, drop .template, rename.
+-->
+---
+name: {{SKILL_NAME}}
+description: Write, review and maintain [TODO] the topic - [TODO] topic, topic, topic. Use when [TODO] list the situations and words a request would use.
+compatibility: {{COMPATIBILITY}}
+metadata:
+  content-current-to: "TODO: tool and version (YYYY-MM)"
+{{ALLOWED_TOOLS_LINE}}
+---
+
+# {{SKILL_TITLE}}
+
+TODO: one paragraph on what this skill guides and when it applies. Load reference files on demand; never load a whole folder.
+
+## Requirements
+
+- TODO: the tools, versions and permissions the skill needs, or "None beyond the base tools."
+
+## Workflow
+
+1. **TODO: name the first step.** What to do first and the command or file to use.
+2. **TODO: name the next step.** What to do next, ending with a check that proves it worked.
+3. **Project conventions win.** The project's existing layout, naming and style override this skill's defaults; match a
+   sibling file before adding a new pattern.
+4. **Load only what the task needs** from the routing table below.
+
+## Always-on rules (defaults; the project overrides them)
+
+- TODO: a rule that matters on every task, stated so a wrong guess is impossible.
+- TODO: a gotcha Claude gets wrong without being told.
+- TODO (delete when the skill starts no sub-agents): sub-agents run on `sonnet`, or `haiku` for mechanical sweeps, never
+  `opus` or `fable`; name the alias, never a full model id. For a stronger judgement consult the advisor (when the
+  session has one) or the owner.
+
+## Routing (`references/`)
+
+| Load when the task involves | File |
+|---|---|
+| TODO: what the first topic file covers | [overview.md](references/overview.md) |
+| Reviewing work or fixing a mistake; common mistakes and their fixes | [pitfalls.md](references/pitfalls.md) |
+| Anything deprecated, renamed or removed; what to use instead | [deprecations.md](references/deprecations.md) |
+| Choosing between options; when each fits and when to avoid it | [decision-guides.md](references/decision-guides.md) |
+
+## Templates (`assets/templates/`)
+
+TODO: list the `*.template` files as `| Template | Purpose |` rows, or delete this section when there are none.
+
+## Worked examples
+
+**1. "TODO: a realistic request"**
+Expected: what Claude does, step by step, wrapped at about 120 columns.
+
+**2. "TODO: a second request"**
+Expected: what Claude does.
+
+**3. "TODO: a third request"**
+Expected: what Claude does.
+
+{{SCRIPTS_SECTION}}

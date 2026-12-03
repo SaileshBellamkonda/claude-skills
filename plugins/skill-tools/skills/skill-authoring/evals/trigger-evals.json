@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Create a new skill for our team that reviews Contoso invoice PDFs and flags totals that do not add up. We want a small bash wrapper, with the parsing done in TypeScript.",
+    "should_trigger": true
+  },
+  {
+    "query": "Add a reference file to my csv-tools skill about handling quoted fields, with sources, and make it end the way the other references do.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write trigger and output evals for the release-notes skill in the skill-creator format, about ten of them.",
+    "should_trigger": true
+  },
+  {
+    "query": "Review the deploy-helper skill against our skill standards, fix whatever the linter reports, and make its PowerShell check script run without a permission prompt.",
+    "should_trigger": true
+  },
+  {
+    "query": "Port these three skills from our old repository into the central skills repo without leaving any repo-specific paths or names behind.",
+    "should_trigger": true
+  },
+  {
+    "query": "Half of my skill's reference files have no Sources section and the verified dates are stale. Fix the footers.",
+    "should_trigger": true
+  },
+  {
+    "query": "Create a multi-group implementation plan for moving the Billing service to the new message queue, with tasks and verify steps for each group.",
+    "should_trigger": false
+  },
+  {
+    "query": "Add a PreToolUse hook to our settings.json that runs a lint script before every Bash command Claude runs.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a CLAUDE.md for this repo that lists the build, test and lint commands for each language we use.",
+    "should_trigger": false
+  },
+  {
+    "query": "Resume the plan set where we stopped yesterday and run the next group of tasks for the skills migration.",
+    "should_trigger": false
+  }
+]

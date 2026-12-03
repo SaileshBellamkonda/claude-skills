@@ -1,0 +1,11 @@
+{
+  "name": "skill-tools",
+  "description": "Skill for scaffolding, writing, linting and evaluating Claude Code skills",
+  "version": "0.1.0",
+  "author": {
+    "name": "Sailesh Bellamkonda"
+  },
+  "homepage": "https://github.com/SaileshBellamkonda/claude-skills",
+  "repository": "https://github.com/SaileshBellamkonda/claude-skills",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "query": "TODO: realistic request 1 that should trigger {{SKILL_NAME}}",
+    "should_trigger": true
+  },
+  {
+    "query": "TODO: realistic request 2 that should trigger {{SKILL_NAME}}",
+    "should_trigger": true
+  },
+  {
+    "query": "TODO: realistic request 3 that should trigger {{SKILL_NAME}}",
+    "should_trigger": true
+  },
+  {
+    "query": "TODO: realistic request 4 that should trigger {{SKILL_NAME}}",
+    "should_trigger": true
+  },
+  {
+    "query": "TODO: realistic request 5 that should trigger {{SKILL_NAME}}",
+    "should_trigger": true
+  },
+  {
+    "query": "TODO: realistic request 6 that should trigger {{SKILL_NAME}}",
+    "should_trigger": true
+  },
+  {
+    "query": "TODO: near-miss request 1 that belongs to a sibling skill",
+    "should_trigger": false
+  },
+  {
+    "query": "TODO: near-miss request 2 that belongs to a sibling skill",
+    "should_trigger": false
+  },
+  {
+    "query": "TODO: near-miss request 3 that belongs to a sibling skill",
+    "should_trigger": false
+  },
+  {
+    "query": "TODO: near-miss request 4 that belongs to a sibling skill",
+    "should_trigger": false
+  }
+]

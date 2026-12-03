@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+	Directory.Build.targets.template
+	Empty on purpose: MSBuild stops at the nearest Directory.Build.targets, so this file keeps a host repository's
+	Directory.Build.targets from applying to the file-based scripts in this folder.
+	Copy, drop .template, rename.
+-->
+<Project>
+	<!--
+		Intentionally empty.
+	-->
+</Project>

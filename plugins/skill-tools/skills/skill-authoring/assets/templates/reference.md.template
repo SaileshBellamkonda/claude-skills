@@ -1,0 +1,25 @@
+<!--
+reference.md.template
+Starter reference file: summary, Applies to, Contents, body, Sources and the Verified line.
+Copy, drop .template, rename.
+-->
+# {{TITLE}}
+
+TODO: one sentence on what this file covers and when to open it.
+
+Applies to: TODO: tool and version range
+
+## Contents
+
+- [First topic](#first-topic)
+- [Sources](#sources)
+
+## First topic
+
+TODO: write the body. Use tables for lookups, short bullets for rules, and one runnable example per concept.
+
+## Sources
+
+- TODO: official URL
+
+Verified against TODO: tool and version on {{DATE}}.

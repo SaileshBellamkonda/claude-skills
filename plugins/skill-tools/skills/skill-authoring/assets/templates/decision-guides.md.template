@@ -1,0 +1,34 @@
+<!--
+decision-guides.md.template
+Mandatory references file: how to choose between options.
+Copy, drop .template, rename.
+-->
+# {{TITLE}} decision guides
+
+How to choose between the options the skill covers, with a default for each choice.
+
+Applies to: TODO: tool and version range
+
+## Contents
+
+- [How to use these guides](#how-to-use-these-guides)
+- [First choice](#first-choice)
+- [Sources](#sources)
+
+## How to use these guides
+
+Each table is **Options**, **Choose when**, **Avoid when**, **Link**. The first row is the default; pick another only
+when its "Choose when" holds.
+
+## First choice
+
+| Options | Choose when | Avoid when | Link |
+|---|---|---|---|
+| TODO: the default option | TODO: the usual case | TODO: when it fails | [overview.md](overview.md) |
+| TODO: the alternative | TODO: when it wins | TODO: when it loses | [overview.md](overview.md) |
+
+## Sources
+
+- TODO: official URL
+
+Verified against TODO: tool and version on {{DATE}}.

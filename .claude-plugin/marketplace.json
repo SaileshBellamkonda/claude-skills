@@ -1,0 +1,34 @@
+{
+  "name": "claude-skills",
+  "description": "Claude Code plugins and skills by Sailesh Bellamkonda",
+  "owner": {
+    "name": "Sailesh Bellamkonda"
+  },
+  "plugins": [
+    {
+      "name": "dotnet",
+      "source": "./plugins/dotnet",
+      "description": "Skills for C#, ASP.NET Core, EF Core, MSBuild and Razor/Blazor development"
+    },
+    {
+      "name": "node-ts",
+      "source": "./plugins/node-ts",
+      "description": "Skills for TypeScript and Node.js: language, runtime, pnpm, oxlint, Vitest, Vite and tsdown"
+    },
+    {
+      "name": "rust",
+      "source": "./plugins/rust",
+      "description": "Skill for writing, reviewing and debugging Rust code and Cargo projects"
+    },
+    {
+      "name": "workflow",
+      "source": "./plugins/workflow",
+      "description": "Skills for creating and executing implementation plans"
+    },
+    {
+      "name": "skill-tools",
+      "source": "./plugins/skill-tools",
+      "description": "Skill for scaffolding, writing, linting and evaluating Claude Code skills"
+    }
+  ]
+}

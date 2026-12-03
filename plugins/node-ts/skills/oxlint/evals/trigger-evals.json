@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Set up oxlint for this TypeScript Node.js library with strict rules, and make sure unhandled promises fail the build.",
+    "should_trigger": true
+  },
+  {
+    "query": "I added \"import/no-cycle\": \"error\" to .oxlintrc.json but oxlint never reports our circular imports. Why?",
+    "should_trigger": true
+  },
+  {
+    "query": "Migrate our eslint.config.mjs (typescript-eslint recommendedTypeChecked + eslint-plugin-n) to oxlint.",
+    "should_trigger": true
+  },
+  {
+    "query": "oxlint --type-aware gives hundreds of 'Unsafe call of a(n) `error` type typed value' errors in our pnpm monorepo.",
+    "should_trigger": true
+  },
+  {
+    "query": "Turn off no-explicit-any only for our *.test.ts files and enable the vitest focused-test check there in oxlint.",
+    "should_trigger": true
+  },
+  {
+    "query": "How do I suppress oxlint's no-console for one line and make CI fail if disable comments become unused?",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up typescript-eslint flat config with projectService in eslint.config.mjs for our app.",
+    "should_trigger": false
+  },
+  {
+    "query": "Configure vitest coverage thresholds and the v8 provider in vitest.config.ts.",
+    "should_trigger": false
+  },
+  {
+    "query": "Which tsconfig compilerOptions should I use for a Node 24 ESM library with isolatedDeclarations?",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up a pnpm workspace with catalogs and shared devDependencies across packages.",
+    "should_trigger": false
+  }
+]

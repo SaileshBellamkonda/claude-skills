@@ -1,0 +1,42 @@
+[
+  {
+    "query": "We just bumped typescript to 7.0.2 and tsc now fails with: tsconfig.json(5,5): error TS5102: Option 'baseUrl' has been removed, and src/server.ts: error TS2591: Cannot find name 'process'. Our paths are {\"@/*\": [\"src/*\"]} with baseUrl \".\". Fix the config.",
+    "should_trigger": true
+  },
+  {
+    "query": "Create the tsconfig for a new Node 24 ESM library package that tsc compiles from src/ to dist/ with declarations. I want it strict.",
+    "should_trigger": true
+  },
+  {
+    "query": "Why does tsc say `error TS1287: A top-level 'export' modifier cannot be used on value declarations in a CommonJS module when 'verbatimModuleSyntax' is enabled` on my src/index.ts? module is nodenext.",
+    "should_trigger": true
+  },
+  {
+    "query": "Review this TypeScript:\n\nenum Role { Admin, User }\nimport { Config } from './types'\nexport function load(raw: string) {\n  const cfg = JSON.parse(raw) as Config\n  try { connect(cfg) } catch (e) { console.error(e.message) }\n  return cfg\n}",
+    "should_trigger": true
+  },
+  {
+    "query": "Our CI runs `npx tsgo --noEmit -p .` on a 2-core runner and it keeps running out of memory since we moved to TypeScript 7. What should the command be?",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a TypeScript helper that opens a temp directory and guarantees cleanup when the caller is done, using the newest language feature for that. Target Node 24.",
+    "should_trigger": true
+  },
+  {
+    "query": "Configure oxlint so it reports floating promises and unused imports in our TypeScript repo.",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up tsdown to bundle my library into ESM with a bundled .d.ts and publish it.",
+    "should_trigger": false
+  },
+  {
+    "query": "My vitest tests time out when I use fake timers with a mocked fetch; how do I fix vitest.config.ts?",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up a pnpm workspace with catalogs so all packages share the same dependency versions.",
+    "should_trigger": false
+  }
+]

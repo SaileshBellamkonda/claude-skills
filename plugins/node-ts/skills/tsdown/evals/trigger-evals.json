@@ -1,0 +1,42 @@
+[
+  {
+    "query": "Set up tsdown for my TypeScript library so I can publish it to npm as ESM only with type declarations and an auto-generated exports map.",
+    "should_trigger": true
+  },
+  {
+    "query": "My package needs to work for both require() and import consumers. Update tsdown.config.ts to emit both and make sure the types are right for each.",
+    "should_trigger": true
+  },
+  {
+    "query": "Convert this tsup.config.ts to tsdown: entryPoints ['src/index.ts'], bundle: false, external: ['react'], noExternal: ['tiny-lib'], publicDir: 'public', cjsInterop: true.",
+    "should_trigger": true
+  },
+  {
+    "query": "I'm building a Node CLI called 'mytool' with tsdown. How do I make the bin field get generated and keep the shebang?",
+    "should_trigger": true
+  },
+  {
+    "query": "tsdown keeps bundling lodash-es into my dist even though I don't want it to, and I see an info message about bundled dependencies. Fix my config.",
+    "should_trigger": true
+  },
+  {
+    "query": "After installing TypeScript 7, tsdown declaration generation started failing with tsgo errors. What should I change in tsdown.config.ts?",
+    "should_trigger": true
+  },
+  {
+    "query": "Configure Vite's dev server proxy and HMR for my React app.",
+    "should_trigger": false
+  },
+  {
+    "query": "Write a Vitest config with coverage thresholds for my library.",
+    "should_trigger": false
+  },
+  {
+    "query": "Which tsconfig moduleResolution and strict flags should my Node library use?",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up a pnpm workspace with catalogs so all packages share the same dependency versions.",
+    "should_trigger": false
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "query": "We upgraded to Vite 8 and our vite.config.ts has `esbuild: { drop: ['console', 'debugger'], jsxInject: \"import React from 'react'\" }` and `build: { rollupOptions: { output: { manualChunks: { vendor: ['react', 'react-dom'] } } } }`. Vite prints warnings and the vendor chunk is gone. Fix the config.",
+    "should_trigger": true
+  },
+  {
+    "query": "In vite.config.ts I need the BACKEND_URL from my .env.staging file to configure the dev proxy for /api, and I also want the frontend to know the app version. How do I do that?",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up Vite to build my TypeScript React component library from src/index.ts and src/hooks.ts into ESM and CJS, without bundling react, and tell me what to put in package.json exports.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a Vite plugin that lets me `import data from './file.yaml'` and get the parsed object, and make sure it's fast.",
+    "should_trigger": true
+  },
+  {
+    "query": "My Vite dev server runs inside Docker behind an nginx reverse proxy at https://dev.mycompany.test. The page shows 'Blocked request. This host is not allowed' and HMR doesn't connect. Fix my vite config.",
+    "should_trigger": true
+  },
+  {
+    "query": "I want a client build plus an SSR build for my Vite app with an Express server, and in dev I want Express to render via Vite. Show the dev server setup and the build scripts.",
+    "should_trigger": true
+  },
+  {
+    "query": "Configure vitest.config.ts so my tests run in jsdom with coverage thresholds of 80%.",
+    "should_trigger": false
+  },
+  {
+    "query": "Bundle my Node.js CLI package written in TypeScript into ESM and CJS with .d.ts generation and a proper exports map.",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up oxlint with type-aware rules and a .oxlintrc.json for my monorepo.",
+    "should_trigger": false
+  },
+  {
+    "query": "What should moduleResolution and verbatimModuleSyntax be in tsconfig.json for a Node 22 ESM backend service?",
+    "should_trigger": false
+  }
+]

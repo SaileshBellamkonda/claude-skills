@@ -1,0 +1,34 @@
+{
+  // Node 24 ESM library compiled by tsc 7.0. Copy next to package.json (with "type": "module")
+  // as tsconfig.json, and adjust the `extends` path to where the base lives.
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // Node module semantics: ESM/CJS decided by package.json "type" and .mts/.cts.
+    // "nodenext" floats with Node; use "node20" for frozen Node 20+ semantics.
+    "module": "nodenext",
+    // Node 24 runs ES2025 natively. `using` is not in ES2025, so tsc downlevels it;
+    // its types come from esnext.disposable.
+    "target": "es2025",
+    "lib": ["es2025", "esnext.disposable"],
+    "types": ["node"],
+
+    // Write "./x.ts" in imports; emit rewrites to "./x.js". Also lets Node run sources via type stripping.
+    "rewriteRelativeImportExtensions": true,
+
+    // Layout: sources in src/, output in dist/.
+    "rootDir": "${configDir}/src",
+    "outDir": "${configDir}/dist",
+
+    // Published API: declarations with maps, explicit export types for per-file .d.ts emit.
+    "declaration": true,
+    "declarationMap": true,
+    "isolatedDeclarations": true,
+    "sourceMap": true,
+    "stripInternal": true,
+    "noEmitOnError": true
+  },
+  "include": ["${configDir}/src"],
+  // Keep tests out of the published build; type-check them with a separate config that sets "noEmit".
+  "exclude": ["${configDir}/src/**/*.test.ts", "${configDir}/src/**/*.spec.ts"]
+}

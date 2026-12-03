@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/rolldown/tsdown/main/schema.json",
+  "entry": ["src/index.ts"],
+  "format": "esm",
+  "platform": "node",
+  "outDir": "dist",
+  "dts": true,
+  "sourcemap": false,
+  "exports": true,
+  "publint": true,
+  "attw": {
+    "profile": "esm-only",
+    "level": "error"
+  }
+}

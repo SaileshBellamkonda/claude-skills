@@ -1,0 +1,38 @@
+[
+  {
+    "query": "Can you check whether this repo meets our minimum tool versions? We're supposed to be on TypeScript 7, Vitest 5, oxlint 1.90 and Node 24 LTS.",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up a new Node 24 TypeScript library from scratch with pnpm: linting, type checking, tests and a build, all ESM.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a GitHub Actions workflow for our pnpm TypeScript repo that lints, typechecks, runs vitest with JUnit output and builds with tsdown.",
+    "should_trigger": true
+  },
+  {
+    "query": "How do vite, vitest, tsdown, oxlint and tsc relate in our stack? Which of them actually type-checks?",
+    "should_trigger": true
+  },
+  {
+    "query": "Our CI takes 10 minutes for lint + typecheck + tests. How can we make the whole pipeline faster?",
+    "should_trigger": true
+  },
+  {
+    "query": "vi.mock factory throws 'Cannot access mockGet before initialization' in my test file. How do I fix it?",
+    "should_trigger": false
+  },
+  {
+    "query": "After upgrading to TypeScript 7 I get 'Option baseUrl has been removed' in tsconfig.json.",
+    "should_trigger": false
+  },
+  {
+    "query": "Enable import/no-cycle in .oxlintrc.json; it isn't reporting anything.",
+    "should_trigger": false
+  },
+  {
+    "query": "pnpm install fails with ERR_PNPM_IGNORED_BUILDS for esbuild after moving to pnpm 12.",
+    "should_trigger": false
+  }
+]

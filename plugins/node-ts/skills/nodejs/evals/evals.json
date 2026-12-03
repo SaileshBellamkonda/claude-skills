@@ -1,0 +1,147 @@
+{
+  "skill_name": "nodejs",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "node 24 cli shells out",
+      "prompt": "Our Node 24 CLI shells out with exec(`git log ${userBranch}`) and also uses spawn('git', args, { shell: true }). Make it safe.",
+      "should_trigger": true,
+      "expected_output": "Rewrites both calls to execFile/spawn with an argument array and no shell, adds '--' before user-controlled positionals, timeout/signal/maxBuffer options, and explains DEP0190 and shell injection.",
+      "files": [],
+      "expectations": [
+        "Uses execFile or spawn with an args array and no shell option",
+        "Mentions that shell: true with args is runtime-deprecated (DEP0190) and args are not escaped",
+        "Adds '--' or validates that user input does not start with '-'",
+        "Sets a timeout or AbortSignal on the child process",
+        "Does not use exec() with interpolated user input"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "want run typescript scripts plain",
+      "prompt": "I want to run my TypeScript scripts with plain `node script.ts` on Node 24 instead of ts-node. Some files use enums and constructor parameter properties. What do I change?",
+      "should_trigger": true,
+      "expected_output": "Explains type stripping is on by default and stable since 24.12, lists unsupported syntax, rewrites enum to an as-const object and parameter properties to fields, requires .ts extensions and import type, and gives tsconfig with erasableSyntaxOnly, verbatimModuleSyntax, allowImportingTsExtensions.",
+      "files": [],
+      "expectations": [
+        "States that no type checking happens and tsc --noEmit is still needed",
+        "Replaces enum with a const object plus a type",
+        "Requires explicit .ts extensions in relative imports",
+        "Requires `import type` for type-only imports",
+        "Recommends erasableSyntaxOnly in tsconfig",
+        "Does not recommend --experimental-strip-types as required"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "mcp stdio server written node",
+      "prompt": "Our MCP stdio server written in Node sometimes gets JSON parse errors on the client and doesn't exit when the container is stopped. Fix the lifecycle.",
+      "should_trigger": true,
+      "expected_output": "Moves all logging to stderr, keeps stdout for protocol frames, adds SIGTERM/SIGINT handlers and stdin end/close handling that trigger a graceful shutdown with a forced-exit timer, uses process.exitCode, and runs node directly in the container.",
+      "files": [],
+      "expectations": [
+        "Says stdout is reserved for protocol messages and logs go to stderr",
+        "Adds a SIGTERM handler (noting 'exit' handlers don't run on default SIGTERM)",
+        "Handles stdin 'end' or 'close' as a shutdown trigger",
+        "Uses an unref'd force-exit timeout",
+        "Prefers process.exitCode over immediate process.exit()"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "set up package json new",
+      "prompt": "Set up package.json for a new ESM-only library with a CLI binary targeting Node 24 LTS, with internal path aliases instead of tsconfig paths.",
+      "should_trigger": true,
+      "expected_output": "Produces a package.json with type module, exports (types first, default last, ./package.json), imports #subpath patterns, bin with shebang note, files allowlist, engines node >=24.11.0 and devEngines.",
+      "files": [],
+      "expectations": [
+        "Sets \"type\": \"module\"",
+        "exports puts \"types\" before \"default\"",
+        "Uses an imports field with keys starting with #",
+        "engines.node is >=24.11.0",
+        "Includes a files allowlist and a bin entry",
+        "Mentions the #!/usr/bin/env node shebang for the bin file"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "write node test tests function",
+      "prompt": "Write node:test tests for a function that retries fetch with a setTimeout backoff. Don't add Vitest or Jest.",
+      "should_trigger": true,
+      "expected_output": "Uses node:test with node:assert/strict, mocks fetch via t.mock.method(globalThis, 'fetch') or mock.fn, uses t.mock.timers.enable({ apis: ['setTimeout'] }) and tick(), and shows how to run with node --test.",
+      "files": [],
+      "expectations": [
+        "Imports from node:test and node:assert/strict",
+        "Mocks timers with mock.timers.enable and tick or runAll",
+        "Mocks fetch without a third-party library",
+        "Awaits async subtests or returns promises",
+        "Shows the `node --test` command"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "node service s memory grows",
+      "prompt": "Our Node service's memory grows from 300MB to 2GB over a day and then it crashes with heap out of memory. How do I find the leak?",
+      "should_trigger": true,
+      "expected_output": "Gives the leak procedure: confirm with memoryUsage over time, separate heap vs external, --heapsnapshot-near-heap-limit, three-snapshot comparison in DevTools with retainers, --heap-prof, and lists common leak sources such as unbounded caches and listeners.",
+      "files": [],
+      "expectations": [
+        "Recommends heap snapshots (v8.writeHeapSnapshot, --heapsnapshot-signal or --heapsnapshot-near-heap-limit)",
+        "Describes comparing multiple snapshots and following retainers",
+        "Distinguishes heapUsed from rss/external",
+        "Lists at least two common leak sources (caches, listeners, timers)",
+        "Warns that heap snapshots contain sensitive data or need extra memory"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "write function atomically saves json",
+      "prompt": "Write a function that atomically saves a JSON config file and safely resolves a user-supplied relative path inside a data directory.",
+      "should_trigger": true,
+      "expected_output": "Implements temp file in the same directory + fsync + rename, and path containment via path.resolve/path.relative plus realpath for symlinks.",
+      "files": [],
+      "expectations": [
+        "Writes to a temp file in the same directory and renames it",
+        "Calls sync/fsync or uses flush before rename",
+        "Uses path.relative (not only startsWith) to check containment",
+        "Handles symlink escape via realpath"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "configure vitest coverage thresholds workspace",
+      "prompt": "Configure Vitest coverage thresholds and a workspace setup for our monorepo.",
+      "should_trigger": false,
+      "expected_output": "Handled by the vitest skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 9,
+      "eval_name": "which tsconfig strict flags should",
+      "prompt": "Which tsconfig strict flags should I enable and how do I type a discriminated union for API responses?",
+      "should_trigger": false,
+      "expected_output": "Handled by the typescript skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 10,
+      "eval_name": "set up pnpm workspaces catalogs",
+      "prompt": "Set up pnpm workspaces with catalogs and make pnpm block dependency install scripts.",
+      "should_trigger": false,
+      "expected_output": "Handled by the pnpm skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 11,
+      "eval_name": "bundle library into esm cjs",
+      "prompt": "Bundle my library into ESM and CJS outputs with .d.ts files using tsdown.",
+      "should_trigger": false,
+      "expected_output": "Handled by the tsdown skill instead",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}

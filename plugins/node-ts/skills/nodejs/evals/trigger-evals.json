@@ -1,0 +1,46 @@
+[
+  {
+    "query": "Our Node 24 CLI shells out with exec(`git log ${userBranch}`) and also uses spawn('git', args, { shell: true }). Make it safe.",
+    "should_trigger": true
+  },
+  {
+    "query": "I want to run my TypeScript scripts with plain `node script.ts` on Node 24 instead of ts-node. Some files use enums and constructor parameter properties. What do I change?",
+    "should_trigger": true
+  },
+  {
+    "query": "Our MCP stdio server written in Node sometimes gets JSON parse errors on the client and doesn't exit when the container is stopped. Fix the lifecycle.",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up package.json for a new ESM-only library with a CLI binary targeting Node 24 LTS, with internal path aliases instead of tsconfig paths.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write node:test tests for a function that retries fetch with a setTimeout backoff. Don't add Vitest or Jest.",
+    "should_trigger": true
+  },
+  {
+    "query": "Our Node service's memory grows from 300MB to 2GB over a day and then it crashes with heap out of memory. How do I find the leak?",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a function that atomically saves a JSON config file and safely resolves a user-supplied relative path inside a data directory.",
+    "should_trigger": true
+  },
+  {
+    "query": "Configure Vitest coverage thresholds and a workspace setup for our monorepo.",
+    "should_trigger": false
+  },
+  {
+    "query": "Which tsconfig strict flags should I enable and how do I type a discriminated union for API responses?",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up pnpm workspaces with catalogs and make pnpm block dependency install scripts.",
+    "should_trigger": false
+  },
+  {
+    "query": "Bundle my library into ESM and CJS outputs with .d.ts files using tsdown.",
+    "should_trigger": false
+  }
+]

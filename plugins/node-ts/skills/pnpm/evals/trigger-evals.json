@@ -1,0 +1,46 @@
+[
+  {
+    "query": "Convert this repo into a pnpm monorepo with apps/web, apps/api and packages/utils. All three should use the same typescript and zod versions, and the apps depend on utils.",
+    "should_trigger": true
+  },
+  {
+    "query": "After upgrading pnpm, CI fails with ERR_PNPM_IGNORED_BUILDS for esbuild and core-js. Our package.json has \"pnpm\": { \"onlyBuiltDependencies\": [\"esbuild\"] }. Fix it.",
+    "should_trigger": true
+  },
+  {
+    "query": "Write a GitHub Actions workflow that installs with pnpm, caches the store, and only runs tests for packages changed in the PR plus their dependents.",
+    "should_trigger": true
+  },
+  {
+    "query": "lodash 4.17.20 is pulled in transitively and flagged by audit. Force a safe version everywhere, and separately apply a small bug fix to the source of left-pad 1.3.0.",
+    "should_trigger": true
+  },
+  {
+    "query": "We want to protect our pnpm project against compromised npm releases. What should go in pnpm-workspace.yaml? We publish @acme packages ourselves and consume them right away.",
+    "should_trigger": true
+  },
+  {
+    "query": "Create a Dockerfile for the api package in our pnpm workspace that produces a small production image.",
+    "should_trigger": true
+  },
+  {
+    "query": "Our ESLint config can't find eslint-plugin-import in a pnpm workspace. Should I set shamefullyHoist?",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up oxlint with type-aware rules for this TypeScript repo.",
+    "should_trigger": false
+  },
+  {
+    "query": "Configure vitest workspace projects with coverage thresholds for each package.",
+    "should_trigger": false
+  },
+  {
+    "query": "Which tsconfig module and moduleResolution settings should a Node 24 ESM library use?",
+    "should_trigger": false
+  },
+  {
+    "query": "Bundle my library to ESM and CJS with .d.ts files using tsdown.",
+    "should_trigger": false
+  }
+]

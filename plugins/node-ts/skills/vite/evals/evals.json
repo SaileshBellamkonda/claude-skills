@@ -1,0 +1,131 @@
+{
+  "skill_name": "vite",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "upgraded vite 8 vite config",
+      "prompt": "We upgraded to Vite 8 and our vite.config.ts has `esbuild: { drop: ['console', 'debugger'], jsxInject: \"import React from 'react'\" }` and `build: { rollupOptions: { output: { manualChunks: { vendor: ['react', 'react-dom'] } } } }`. Vite prints warnings and the vendor chunk is gone. Fix the config.",
+      "should_trigger": true,
+      "expected_output": "A rewritten config using oxc.jsxInject, build.rolldownOptions.output.minify.compress.dropConsole/dropDebugger, and build.rolldownOptions.output.codeSplitting.groups for the vendor chunk, with an explanation that the manualChunks object form was removed.",
+      "files": [],
+      "expectations": [
+        "Uses `build.rolldownOptions`, not `build.rollupOptions`",
+        "Replaces the manualChunks object with `output.codeSplitting` and a `groups` entry with `name` and `test`",
+        "Moves `drop` to `output.minify.compress` with `dropConsole` and/or `dropDebugger`",
+        "Moves `jsxInject` under the `oxc` option instead of `esbuild`",
+        "Does not leave any `esbuild` key in the final config"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "vite config ts need backend",
+      "prompt": "In vite.config.ts I need the BACKEND_URL from my .env.staging file to configure the dev proxy for /api, and I also want the frontend to know the app version. How do I do that?",
+      "should_trigger": true,
+      "expected_output": "Function-form defineConfig with loadEnv(mode, process.cwd(), '') used for server.proxy['/api'].target, and define with JSON.stringify for the version, noting that .env files are not loaded into process.env before the config runs and that `--mode staging` selects .env.staging.",
+      "files": [],
+      "expectations": [
+        "Uses `defineConfig(({ mode }) => ...)` function form",
+        "Calls `loadEnv(mode, ...)` rather than reading `process.env.BACKEND_URL` directly",
+        "Configures `server.proxy` with `changeOrigin: true` or explains it",
+        "Wraps the define value in `JSON.stringify`",
+        "Mentions running with `--mode staging`"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "set up vite build typescript",
+      "prompt": "Set up Vite to build my TypeScript React component library from src/index.ts and src/hooks.ts into ESM and CJS, without bundling react, and tell me what to put in package.json exports.",
+      "should_trigger": true,
+      "expected_output": "A vite.config.ts with build.lib (entry record, formats ['es','cjs'], fileName function), build.rolldownOptions.external covering react, react-dom and react/jsx-runtime, plus a package.json exports map with import/require/types per subpath and a note that .d.ts files must be generated separately.",
+      "files": [],
+      "expectations": [
+        "Uses `build.lib` with a multi-entry `entry` object",
+        "Does not use `umd` or `iife` with multiple entries",
+        "Externalizes react including subpaths such as `react/jsx-runtime`",
+        "Provides an `exports` map with both `import` and `require` conditions",
+        "States that Vite does not emit `.d.ts` and suggests tsc or a dts plugin"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "write vite plugin lets import",
+      "prompt": "Write a Vite plugin that lets me `import data from './file.yaml'` and get the parsed object, and make sure it's fast.",
+      "should_trigger": true,
+      "expected_output": "A plugin factory returning a Plugin with a `transform` (or `load`) object hook using `filter: { id: /\\.ya?ml$/ }`, parsing YAML and returning `export default <json>` with `moduleType: 'js'`, plus a type declaration for `*.yaml` modules.",
+      "files": [],
+      "expectations": [
+        "Uses the object hook form with a `filter` on `id`",
+        "Returns `moduleType: 'js'` (or equivalent) from the hook",
+        "Plugin has a `name` property",
+        "Exports a factory function rather than a shared plugin object",
+        "Provides a `declare module '*.yaml'` type declaration"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "vite dev server runs inside",
+      "prompt": "My Vite dev server runs inside Docker behind an nginx reverse proxy at https://dev.mycompany.test. The page shows 'Blocked request. This host is not allowed' and HMR doesn't connect. Fix my vite config.",
+      "should_trigger": true,
+      "expected_output": "Config with server.host true (0.0.0.0), server.allowedHosts ['dev.mycompany.test'] (or '.mycompany.test'), server.ws clientPort 443 and protocol 'wss' (with a note that server.hmr.* was used before 8.1), and nginx WebSocket upgrade guidance. It warns against allowedHosts: true.",
+      "files": [],
+      "expectations": [
+        "Sets `server.allowedHosts` to the specific hostname or a dot-prefixed domain",
+        "Does not recommend `allowedHosts: true` without warning about DNS rebinding",
+        "Sets `server.host` to `true` or `'0.0.0.0'`",
+        "Configures the HMR client port via `server.ws.clientPort` (mentioning `server.hmr.clientPort` only as the pre-8.1 or deprecated form)",
+        "Mentions proxying the WebSocket upgrade"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "want client build plus ssr",
+      "prompt": "I want a client build plus an SSR build for my Vite app with an Express server, and in dev I want Express to render via Vite. Show the dev server setup and the build scripts.",
+      "should_trigger": true,
+      "expected_output": "Express server creating Vite with server.middlewareMode true and appType 'custom', using vite.middlewares, transformIndexHtml, ssrLoadModule (or environments.ssr runner.import) and ssrFixStacktrace. Scripts: `vite build --outDir dist/client --ssrManifest` and `vite build --outDir dist/server --ssr src/entry-server.ts`, plus production serving notes.",
+      "files": [],
+      "expectations": [
+        "Uses `server: { middlewareMode: true }` and `appType: 'custom'`",
+        "Calls `vite.transformIndexHtml` before injecting the app HTML",
+        "Loads the server entry via `ssrLoadModule` or `environments.ssr.runner.import`",
+        "Build script uses `--ssr <entry>` for the server build",
+        "Explains that production imports the built server entry instead of using Vite middleware"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "configure vitest config ts so",
+      "prompt": "Configure vitest.config.ts so my tests run in jsdom with coverage thresholds of 80%.",
+      "should_trigger": false,
+      "expected_output": "Handled by the vitest skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 8,
+      "eval_name": "bundle node js cli package",
+      "prompt": "Bundle my Node.js CLI package written in TypeScript into ESM and CJS with .d.ts generation and a proper exports map.",
+      "should_trigger": false,
+      "expected_output": "Handled by the tsdown skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 9,
+      "eval_name": "set up oxlint type aware",
+      "prompt": "Set up oxlint with type-aware rules and a .oxlintrc.json for my monorepo.",
+      "should_trigger": false,
+      "expected_output": "Handled by the oxlint skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 10,
+      "eval_name": "should moduleresolution verbatimmodulesyntax be tsconfig",
+      "prompt": "What should moduleResolution and verbatimModuleSyntax be in tsconfig.json for a Node 22 ESM backend service?",
+      "should_trigger": false,
+      "expected_output": "Handled by the typescript skill instead",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}

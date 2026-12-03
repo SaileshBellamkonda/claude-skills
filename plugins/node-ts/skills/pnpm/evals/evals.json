@@ -1,0 +1,142 @@
+{
+  "skill_name": "pnpm",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "convert repo into pnpm monorepo",
+      "prompt": "Convert this repo into a pnpm monorepo with apps/web, apps/api and packages/utils. All three should use the same typescript and zod versions, and the apps depend on utils.",
+      "should_trigger": true,
+      "expected_output": "Root package.json (private, devEngines.packageManager pin), pnpm-workspace.yaml with packages globs and a catalog, project package.json files using catalog: and workspace:^, and install/commit steps.",
+      "files": [],
+      "expectations": [
+        "pnpm-workspace.yaml contains `packages:` with apps/* and packages/* (or the three paths)",
+        "Shared versions are defined under `catalog:` in pnpm-workspace.yaml and referenced as \"catalog:\" in package.json files",
+        "apps reference utils with a `workspace:` range (e.g. workspace:^)",
+        "No pnpm settings are placed in .npmrc or a package.json `pnpm` field",
+        "Root dev tools are added with `pnpm add -D -w` or declared in the root package.json"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "after upgrading pnpm ci fails",
+      "prompt": "After upgrading pnpm, CI fails with ERR_PNPM_IGNORED_BUILDS for esbuild and core-js. Our package.json has \"pnpm\": { \"onlyBuiltDependencies\": [\"esbuild\"] }. Fix it.",
+      "should_trigger": true,
+      "expected_output": "Explain onlyBuiltDependencies and the package.json pnpm field are no longer read; add allowBuilds with esbuild: true and core-js: false to pnpm-workspace.yaml; reinstall and commit.",
+      "files": [],
+      "expectations": [
+        "Uses `allowBuilds` in pnpm-workspace.yaml",
+        "Sets esbuild to true and core-js to false (or explicitly decides core-js)",
+        "States that onlyBuiltDependencies / the package.json pnpm field is removed or ignored",
+        "Does not recommend dangerouslyAllowAllBuilds or strictDepBuilds: false as the fix",
+        "Mentions `pnpm approve-builds` or `pnpm rebuild` as an alternative/follow-up"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "write github actions workflow installs",
+      "prompt": "Write a GitHub Actions workflow that installs with pnpm, caches the store, and only runs tests for packages changed in the PR plus their dependents.",
+      "should_trigger": true,
+      "expected_output": "Workflow using actions/checkout with fetch-depth 0 and pnpm/setup@v3 with cache: true, frozen install, and pnpm --filter \"...[origin/main]\" run test.",
+      "files": [],
+      "expectations": [
+        "Uses pnpm/setup (v3) or an equivalent that caches the path from `pnpm store path`",
+        "Install is frozen (default in CI or explicit --frozen-lockfile / pnpm ci)",
+        "Uses a filter of the form \"...[origin/<base>]\" for tests",
+        "Checks out with enough git history (fetch-depth: 0 or fetching the base ref)",
+        "Does not use the removed `--frozen-lockfile=false` form"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "lodash 4 17 20 pulled",
+      "prompt": "lodash 4.17.20 is pulled in transitively and flagged by audit. Force a safe version everywhere, and separately apply a small bug fix to the source of left-pad 1.3.0.",
+      "should_trigger": true,
+      "expected_output": "overrides entry in pnpm-workspace.yaml for lodash, and the pnpm patch / pnpm patch-commit flow producing a patchedDependencies entry.",
+      "files": [],
+      "expectations": [
+        "Adds an `overrides` entry for lodash in pnpm-workspace.yaml (not package.json pnpm.overrides)",
+        "Uses `pnpm patch left-pad@1.3.0` followed by `pnpm patch-commit <dir>`",
+        "Shows the resulting `patchedDependencies` entry pointing at a patches/ file",
+        "Mentions running pnpm install and committing the lockfile and patch file"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "want protect pnpm project against",
+      "prompt": "We want to protect our pnpm project against compromised npm releases. What should go in pnpm-workspace.yaml? We publish @acme packages ourselves and consume them right away.",
+      "should_trigger": true,
+      "expected_output": "Hardened settings: minimumReleaseAge with @acme/* excluded, trustPolicy: no-downgrade, blockExoticSubdeps: true, strictDepBuilds + allowBuilds, frozen lockfile in CI.",
+      "files": [],
+      "expectations": [
+        "Sets `minimumReleaseAge` (minutes) and `minimumReleaseAgeExclude` containing \"@acme/*\"",
+        "Sets `trustPolicy: no-downgrade`",
+        "Keeps `blockExoticSubdeps: true` and build scripts gated by `allowBuilds`",
+        "Does not put registry tokens in pnpm-workspace.yaml",
+        "Does not invent setting names (all keys exist in pnpm 12.15)"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "create dockerfile api package pnpm",
+      "prompt": "Create a Dockerfile for the api package in our pnpm workspace that produces a small production image.",
+      "should_trigger": true,
+      "expected_output": "Multi-stage Dockerfile using pnpm fetch, pnpm install --offline --frozen-lockfile, build, and pnpm --filter api deploy --prod into a directory copied to the runtime stage.",
+      "files": [],
+      "expectations": [
+        "Copies pnpm-lock.yaml (and pnpm-workspace.yaml) before running `pnpm fetch`",
+        "Uses `pnpm --filter <api> deploy --prod <dir>` (filter matches exactly one project)",
+        "Final stage copies only the deploy output and runs node",
+        "Does not claim injectWorkspacePackages is required for deploy"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "eslint config t find eslint",
+      "prompt": "Our ESLint config can't find eslint-plugin-import in a pnpm workspace. Should I set shamefullyHoist?",
+      "should_trigger": true,
+      "expected_output": "Explain publicHoistPattern defaults to [] since pnpm 10; preferred fix is declaring the plugin as a devDependency of the project running ESLint; fallback publicHoistPattern; shamefullyHoist as last resort.",
+      "files": [],
+      "expectations": [
+        "Recommends declaring the plugin as a direct devDependency first",
+        "Mentions publicHoistPattern (default []) as the targeted fallback",
+        "Any hoisting setting is shown in pnpm-workspace.yaml in camelCase, not .npmrc"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "set up oxlint type aware",
+      "prompt": "Set up oxlint with type-aware rules for this TypeScript repo.",
+      "should_trigger": false,
+      "expected_output": "Handled by the oxlint skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 9,
+      "eval_name": "configure vitest workspace projects coverage",
+      "prompt": "Configure vitest workspace projects with coverage thresholds for each package.",
+      "should_trigger": false,
+      "expected_output": "Handled by the vitest skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 10,
+      "eval_name": "which tsconfig module moduleresolution settings",
+      "prompt": "Which tsconfig module and moduleResolution settings should a Node 24 ESM library use?",
+      "should_trigger": false,
+      "expected_output": "Handled by the typescript skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 11,
+      "eval_name": "bundle library esm cjs d",
+      "prompt": "Bundle my library to ESM and CJS with .d.ts files using tsdown.",
+      "should_trigger": false,
+      "expected_output": "Handled by the tsdown skill instead",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}

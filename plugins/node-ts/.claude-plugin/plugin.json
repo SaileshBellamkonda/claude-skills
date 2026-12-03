@@ -1,0 +1,11 @@
+{
+  "name": "node-ts",
+  "description": "Skills for TypeScript and Node.js: language, runtime, pnpm, oxlint, Vitest, Vite and tsdown",
+  "version": "0.1.0",
+  "author": {
+    "name": "Sailesh Bellamkonda"
+  },
+  "homepage": "https://github.com/SaileshBellamkonda/claude-skills",
+  "repository": "https://github.com/SaileshBellamkonda/claude-skills",
+  "license": "Apache-2.0"
+}

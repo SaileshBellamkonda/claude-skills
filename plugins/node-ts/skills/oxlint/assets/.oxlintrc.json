@@ -1,0 +1,122 @@
+{
+  // Strict TypeScript + Node.js preset for oxlint 1.90 (+ oxlint-tsgolint for type-aware rules).
+  // oxlint accepts comments and trailing commas in .oxlintrc.json; strict JSON parsers do not.
+  // Copy to the project root, then adapt: drop rules you disagree with, adjust globs.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+
+  // Setting "plugins" REPLACES the default set (typescript, unicorn, oxc). List everything you want.
+  // "eslint" core rules are always available.
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "promise"],
+
+  "categories": {
+    "correctness": "error", // default is "warn"; make real bugs fail CI
+    "suspicious": "error",
+    "perf": "warn",
+  },
+
+  "env": { "builtin": true, "node": true, "es2024": true },
+
+  // Root-only options. Requires `oxlint-tsgolint` installed next to `oxlint`.
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "warn",
+  },
+
+  // gitignore-style, relative to this file. .gitignore is also respected.
+  "ignorePatterns": ["dist/**", "coverage/**", "node_modules/**", "**/*.d.ts"],
+
+  "rules": {
+    // --- core / correctness tightening
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "no-unused-vars": [
+      "error",
+      { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrors": "all", "ignoreRestSiblings": true },
+    ],
+    "no-throw-literal": "error",
+    "preserve-caught-error": "error",
+    "no-shadow": "off", // noisy in TS; enable if you want it
+
+    // --- typescript (syntactic)
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "warn",
+    "typescript/consistent-type-imports": ["error", { "prefer": "type-imports", "fixStyle": "separate-type-imports" }],
+    "typescript/consistent-type-definitions": ["error", "interface"],
+    "typescript/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description", "minimumDescriptionLength": 5 }],
+    "typescript/no-require-imports": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/prefer-ts-expect-error": "off", // ban-ts-comment already covers it
+
+    // --- typescript (type-aware; need options.typeAware or --type-aware)
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/require-await": "error",
+    "typescript/return-await": ["error", "in-try-catch"],
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/restrict-template-expressions": ["error", { "allowNumber": true }],
+    "typescript/restrict-plus-operands": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/prefer-optional-chain": "error",
+    "typescript/no-deprecated": "warn",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+
+    // --- unicorn / node
+    "unicorn/prefer-node-protocol": "error",
+    "unicorn/no-useless-undefined": "off",
+    "unicorn/no-null": "off",
+    "node/no-exports-assign": "error",
+    "node/no-new-require": "error",
+    "node/no-path-concat": "error",
+
+    // --- import (resolution via auto-discovered tsconfig)
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "import/no-self-import": "error",
+    "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
+
+    // --- promise
+    "promise/no-return-in-finally": "error",
+    "promise/no-multiple-resolved": "error",
+    "promise/prefer-await-to-then": "warn",
+  },
+
+  "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/*.spec.ts", "test/**/*.ts", "tests/**/*.ts"],
+      // overrides.plugins replaces the plugin list for matched files: repeat the base list + vitest.
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "node", "promise", "vitest"],
+      "env": { "vitest": true },
+      "rules": {
+        "typescript/no-explicit-any": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/unbound-method": "off",
+        "no-console": "off",
+        "vitest/no-focused-tests": "error",
+        "vitest/no-disabled-tests": "warn",
+        "vitest/expect-expect": "error",
+        "vitest/valid-expect": "error",
+        "vitest/no-identical-title": "error",
+        "vitest/no-conditional-expect": "error",
+        "vitest/require-awaited-expect-poll": "error",
+      },
+    },
+    {
+      "files": ["*.config.ts", "*.config.mjs", "scripts/**"],
+      "rules": { "no-console": "off", "import/no-default-export": "off" },
+    },
+  ],
+}

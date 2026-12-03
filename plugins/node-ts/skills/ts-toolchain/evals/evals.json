@@ -1,0 +1,112 @@
+{
+  "skill_name": "ts-toolchain",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "check whether repo meets minimum",
+      "prompt": "Can you check whether this repo meets our minimum tool versions? We're supposed to be on TypeScript 7, Vitest 5, oxlint 1.90 and Node 24 LTS.",
+      "should_trigger": true,
+      "expected_output": "Runs the bundled check-versions script on the project root, reports the table and each BELOW/MISSING row with a concrete fix, and states the exit code.",
+      "files": [],
+      "expectations": [
+        "Runs scripts/check-versions.mjs (via node) against the project directory",
+        "Reports status per tool using OK / BELOW / MISSING / NOT USED",
+        "For a BELOW vitest, recommends upgrading vitest and @vitest/coverage-v8 together to the same ^5.0.5 version",
+        "Does not claim a result without running the script"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "set up new node 24",
+      "prompt": "Set up a new Node 24 TypeScript library from scratch with pnpm: linting, type checking, tests and a build, all ESM.",
+      "should_trigger": true,
+      "expected_output": "package.json from the asset (type module, engines/devEngines, scripts lint/typecheck/test/build, devDependencies at ^floor), plus pointers to per-tool configs via the sibling skills.",
+      "files": [],
+      "expectations": [
+        "package.json has \"type\": \"module\" and engines.node >=24.11.0",
+        "Scripts include lint (oxlint), typecheck (tsc --noEmit or tsc -b), test (vitest run) and build (tsdown)",
+        "devDependencies include vite alongside vitest",
+        "States that only tsc type-checks; tsdown/vitest only transpile"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "write github actions workflow pnpm",
+      "prompt": "Write a GitHub Actions workflow for our pnpm TypeScript repo that lints, typechecks, runs vitest with JUnit output and builds with tsdown.",
+      "should_trigger": true,
+      "expected_output": "Workflow based on assets/github-actions-ci.yml in order install -> lint -> typecheck -> test -> build.",
+      "files": [],
+      "expectations": [
+        "Uses pnpm install --frozen-lockfile",
+        "Lint step runs oxlint with --type-aware",
+        "Test step lists --reporter=default together with --reporter=junit and --reporter=github-actions and sets --outputFile.junit",
+        "Node 24 is configured and the pnpm store (not node_modules) is cached",
+        "Steps are ordered lint, typecheck, test, build"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "vite vitest tsdown oxlint tsc",
+      "prompt": "How do vite, vitest, tsdown, oxlint and tsc relate in our stack? Which of them actually type-checks?",
+      "should_trigger": true,
+      "expected_output": "Explanation of responsibilities and shared engines (Rolldown, Oxc, typescript-go): only tsc type-checks; Vitest runs on Vite; tsdown and Vite share Rolldown; tsgolint embeds TS 7.",
+      "files": [],
+      "expectations": [
+        "States tsc is the only full type check",
+        "States Vitest 5 requires Vite as a peer",
+        "Mentions Rolldown shared by Vite 8 and tsdown",
+        "Mentions oxlint-tsgolint is built on the TypeScript 7 Go compiler"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "ci takes 10 minutes lint",
+      "prompt": "Our CI takes 10 minutes for lint + typecheck + tests. How can we make the whole pipeline faster?",
+      "should_trigger": true,
+      "expected_output": "Cross-tool performance plan from references/performance.md.",
+      "files": [],
+      "expectations": [
+        "Suggests measuring step timings first",
+        "Mentions TS 7 tsc incremental or --checkers tuning",
+        "Mentions Vitest sharding with blob reporter and --merge-reports, or pool/isolate tuning with the trade-off",
+        "Recommends caching the pnpm store rather than node_modules"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "vi mock factory throws cannot",
+      "prompt": "vi.mock factory throws 'Cannot access mockGet before initialization' in my test file. How do I fix it?",
+      "should_trigger": false,
+      "expected_output": "Handled by the vitest skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 7,
+      "eval_name": "after upgrading typescript 7 get",
+      "prompt": "After upgrading to TypeScript 7 I get 'Option baseUrl has been removed' in tsconfig.json.",
+      "should_trigger": false,
+      "expected_output": "Handled by the typescript skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 8,
+      "eval_name": "enable import no cycle oxlintrc",
+      "prompt": "Enable import/no-cycle in .oxlintrc.json; it isn't reporting anything.",
+      "should_trigger": false,
+      "expected_output": "Handled by the oxlint skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 9,
+      "eval_name": "pnpm install fails err pnpm",
+      "prompt": "pnpm install fails with ERR_PNPM_IGNORED_BUILDS for esbuild after moving to pnpm 12.",
+      "should_trigger": false,
+      "expected_output": "Handled by the pnpm skill instead",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}

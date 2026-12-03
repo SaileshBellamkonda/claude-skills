@@ -1,0 +1,51 @@
+{
+  "name": "example-tool",
+  "version": "0.1.0",
+  "description": "ESM library with a CLI for Node.js 24",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#lib/*.js": {
+      "development": "./src/lib/*.ts",
+      "default": "./dist/lib/*.js"
+    }
+  },
+  "bin": {
+    "example-tool": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/**/*.map"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=24.11.0",
+      "onFail": "error"
+    },
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.0.0",
+      "onFail": "warn"
+    }
+  },
+  "scripts": {
+    "dev": "node --watch -C development src/cli.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node -C development --test \"src/**/*.test.ts\"",
+    "prepack": "node --run build"
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "skill_name": "typescript",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "just bumped typescript 7 0",
+      "prompt": "We just bumped typescript to 7.0.2 and tsc now fails with: tsconfig.json(5,5): error TS5102: Option 'baseUrl' has been removed, and src/server.ts: error TS2591: Cannot find name 'process'. Our paths are {\"@/*\": [\"src/*\"]} with baseUrl \".\". Fix the config.",
+      "should_trigger": true,
+      "expected_output": "A corrected tsconfig.json without baseUrl, paths rewritten relative to the config, types including node, plus an explanation of the 6.0/7.0 default changes.",
+      "files": [],
+      "expectations": [
+        "Removes baseUrl entirely and does not suggest ignoreDeprecations as the fix",
+        "Rewrites paths to \"@/*\": [\"./src/*\"] (relative to the tsconfig)",
+        "Adds \"types\": [\"node\"] and mentions that types defaults to [] since 6.0",
+        "Mentions that paths are not rewritten in emitted JS, or suggests package.json imports (#/*) as the Node-native alternative",
+        "Recommends verifying with tsc --noEmit or tsc --showConfig"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "create tsconfig new node 24",
+      "prompt": "Create the tsconfig for a new Node 24 ESM library package that tsc compiles from src/ to dist/ with declarations. I want it strict.",
+      "should_trigger": true,
+      "expected_output": "A tsconfig (optionally base + leaf) using module nodenext, explicit rootDir/outDir, types node, declaration + declarationMap, strict extras, and package.json type module.",
+      "files": [],
+      "expectations": [
+        "Uses \"module\": \"nodenext\" (or node20) and does not set moduleResolution to node/node10 or bundler",
+        "Sets rootDir to src and outDir to dist explicitly",
+        "Sets \"types\": [\"node\"]",
+        "Enables declaration and declarationMap",
+        "Includes noUncheckedIndexedAccess and verbatimModuleSyntax",
+        "Contains none of: baseUrl, outFile, downlevelIteration, importsNotUsedAsValues, esModuleInterop false",
+        "Says package.json needs \"type\": \"module\""
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "does tsc say error ts1287",
+      "prompt": "Why does tsc say `error TS1287: A top-level 'export' modifier cannot be used on value declarations in a CommonJS module when 'verbatimModuleSyntax' is enabled` on my src/index.ts? module is nodenext.",
+      "should_trigger": true,
+      "expected_output": "Explains that the file is treated as CommonJS because the nearest package.json lacks \"type\": \"module\" (or the file is .cts), and gives the fix.",
+      "files": [],
+      "expectations": [
+        "Identifies the nearest package.json \"type\" field (missing or commonjs) as the cause",
+        "Offers adding \"type\": \"module\" or renaming to .mts as the fix",
+        "Does not recommend turning off verbatimModuleSyntax as the primary fix"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "review typescript enum role admin",
+      "prompt": "Review this TypeScript:\n\nenum Role { Admin, User }\nimport { Config } from './types'\nexport function load(raw: string) {\n  const cfg = JSON.parse(raw) as Config\n  try { connect(cfg) } catch (e) { console.error(e.message) }\n  return cfg\n}",
+      "should_trigger": true,
+      "expected_output": "A review listing concrete findings with fixes, referencing modern TS practice.",
+      "files": [],
+      "expectations": [
+        "Flags the enum and suggests a string-literal union or as-const object",
+        "Flags the type-only import and suggests `import type` (and a file extension under nodenext)",
+        "Flags `JSON.parse(raw) as Config` as an unchecked assertion and suggests runtime validation of unknown",
+        "Flags `e.message` on an unknown catch variable and shows narrowing (instanceof Error)",
+        "Asks for an explicit return type on the exported function"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "ci runs npx tsgo noemit",
+      "prompt": "Our CI runs `npx tsgo --noEmit -p .` on a 2-core runner and it keeps running out of memory since we moved to TypeScript 7. What should the command be?",
+      "should_trigger": true,
+      "expected_output": "Use the tsc binary from the typescript@7 package and reduce parallelism with --checkers (and --builders under -b) or --singleThreaded.",
+      "files": [],
+      "expectations": [
+        "States that in 7.0 the binary is tsc from the typescript package (tsgo was the preview binary)",
+        "Suggests --checkers with a lower value (e.g. 2) or --singleThreaded",
+        "Mentions --builders multiplies checkers when using tsc -b",
+        "Keeps --noEmit for type-check-only"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "write typescript helper opens temp",
+      "prompt": "Write a TypeScript helper that opens a temp directory and guarantees cleanup when the caller is done, using the newest language feature for that. Target Node 24.",
+      "should_trigger": true,
+      "expected_output": "A function returning an AsyncDisposable (or Disposable) used with `await using`, plus the lib/tsconfig requirement.",
+      "files": [],
+      "expectations": [
+        "Uses `await using` or `using` with Symbol.asyncDispose / Symbol.dispose",
+        "Notes the lib requirement esnext.disposable (or esnext)",
+        "Uses node: prefixed imports (e.g. node:fs/promises)",
+        "Exported function has an explicit return type"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "configure oxlint so reports floating",
+      "prompt": "Configure oxlint so it reports floating promises and unused imports in our TypeScript repo.",
+      "should_trigger": false,
+      "expected_output": "Handled by the oxlint skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 8,
+      "eval_name": "set up tsdown bundle library",
+      "prompt": "Set up tsdown to bundle my library into ESM with a bundled .d.ts and publish it.",
+      "should_trigger": false,
+      "expected_output": "Handled by the tsdown skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 9,
+      "eval_name": "vitest tests time out when",
+      "prompt": "My vitest tests time out when I use fake timers with a mocked fetch; how do I fix vitest.config.ts?",
+      "should_trigger": false,
+      "expected_output": "Handled by the vitest skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 10,
+      "eval_name": "set up pnpm workspace catalogs",
+      "prompt": "Set up a pnpm workspace with catalogs so all packages share the same dependency versions.",
+      "should_trigger": false,
+      "expected_output": "Handled by the pnpm skill instead",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}

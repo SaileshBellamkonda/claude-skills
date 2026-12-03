@@ -1,0 +1,46 @@
+[
+  {
+    "query": "Write Vitest tests for src/debounce.ts (export function debounce(fn, ms)). It should call fn once after ms with the last arguments.",
+    "should_trigger": true
+  },
+  {
+    "query": "My vitest.config.ts has poolOptions: { threads: { singleThread: true } } and workspace: ['packages/*'] and it broke after upgrading to Vitest 5. Fix it.",
+    "should_trigger": true
+  },
+  {
+    "query": "Mock the ./db.js module in my Vitest test so getUser resolves { id: 1 }, but I get 'Cannot access mockGetUser before initialization'.",
+    "should_trigger": true
+  },
+  {
+    "query": "Set up coverage with @vitest/coverage-v8 that fails CI under 85% lines and shows untested files too.",
+    "should_trigger": true
+  },
+  {
+    "query": "Split our Vitest suite into unit and integration projects; integration tests need a Postgres started once and a 30s timeout.",
+    "should_trigger": true
+  },
+  {
+    "query": "Add a Vitest benchmark comparing JSON.parse with our fastParse and fail if fastParse is slower.",
+    "should_trigger": true
+  },
+  {
+    "query": "This Vitest test passes locally but fails randomly on CI. How do I find and fix the flakiness?",
+    "should_trigger": true
+  },
+  {
+    "query": "Configure Vite to build my library in library mode with two entry points.",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up oxlint rules to forbid .only in test files and run it in CI.",
+    "should_trigger": false
+  },
+  {
+    "query": "Make my tsconfig strict and enable noUncheckedIndexedAccess for the whole repo.",
+    "should_trigger": false
+  },
+  {
+    "query": "Set up a pnpm workspace with catalogs so all packages share the same dependency versions.",
+    "should_trigger": false
+  }
+]

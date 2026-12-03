@@ -1,0 +1,123 @@
+{
+  "skill_name": "oxlint",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "set up oxlint typescript node",
+      "prompt": "Set up oxlint for this TypeScript Node.js library with strict rules, and make sure unhandled promises fail the build.",
+      "should_trigger": true,
+      "expected_output": "Installs oxlint and oxlint-tsgolint as devDependencies, writes a .oxlintrc.json with a full plugins list, correctness as error, options.typeAware true and typescript/no-floating-promises as error, and adds a lint script that fails on warnings.",
+      "files": [],
+      "expectations": [
+        "Installs both oxlint and oxlint-tsgolint as dev dependencies",
+        "Config enables type-aware linting via options.typeAware true or the --type-aware flag",
+        "Sets typescript/no-floating-promises (or @typescript-eslint alias) to error",
+        "If a plugins array is written it includes typescript, unicorn and oxc alongside any added plugin",
+        "Uses --deny-warnings, --max-warnings 0, or error-level categories so CI fails on findings"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "added import no cycle error",
+      "prompt": "I added \"import/no-cycle\": \"error\" to .oxlintrc.json but oxlint never reports our circular imports. Why?",
+      "should_trigger": true,
+      "expected_output": "Explains that the import plugin is not enabled so the rule is silently dropped; adds \"import\" to plugins while keeping the default plugins; suggests --print-config to verify.",
+      "files": [],
+      "expectations": [
+        "Identifies the missing import plugin as the cause",
+        "Notes that setting plugins replaces the default plugin set",
+        "Suggests oxlint --print-config or a test run to verify"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "migrate eslint config mjs typescript",
+      "prompt": "Migrate our eslint.config.mjs (typescript-eslint recommendedTypeChecked + eslint-plugin-n) to oxlint.",
+      "should_trigger": true,
+      "expected_output": "Runs npx @oxlint/migrate with --type-aware (and --details), installs oxlint-tsgolint, maps n/ rules to node/, and recommends eslint-plugin-oxlint for a transition period.",
+      "files": [],
+      "expectations": [
+        "Uses npx @oxlint/migrate",
+        "Passes --type-aware to the migration tool or enables typeAware afterwards",
+        "Maps eslint-plugin-n rules to the node/ prefix, not n/",
+        "Mentions eslint-plugin-oxlint or running both linters during transition"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "oxlint type aware gives hundreds",
+      "prompt": "oxlint --type-aware gives hundreds of 'Unsafe call of a(n) `error` type typed value' errors in our pnpm monorepo.",
+      "should_trigger": true,
+      "expected_output": "Explains unresolved types (unbuilt workspace packages, missing @types, files outside tsconfig) and recommends building dependencies first, fixing tsconfig include/references, and installing missing types.",
+      "files": [],
+      "expectations": [
+        "Attributes the errors to types that could not be resolved",
+        "Recommends building workspace dependencies before linting",
+        "Mentions tsconfig include/references or missing @types packages"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "turn off no explicit any",
+      "prompt": "Turn off no-explicit-any only for our *.test.ts files and enable the vitest focused-test check there in oxlint.",
+      "should_trigger": true,
+      "expected_output": "Adds an overrides entry with files globs for test files, plugins including vitest, typescript/no-explicit-any off and vitest/no-focused-tests error.",
+      "files": [],
+      "expectations": [
+        "Uses overrides with a files array matching test files",
+        "Enables the vitest plugin for those files",
+        "Sets typescript/no-explicit-any to off in the override",
+        "Sets vitest/no-focused-tests to error"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "suppress oxlint s no console",
+      "prompt": "How do I suppress oxlint's no-console for one line and make CI fail if disable comments become unused?",
+      "should_trigger": true,
+      "expected_output": "Shows // oxlint-disable-next-line no-console -- reason, and options.reportUnusedDisableDirectives or --report-unused-disable-directives combined with a failing severity / --deny-warnings.",
+      "files": [],
+      "expectations": [
+        "Uses oxlint-disable-next-line or oxlint-disable-line syntax",
+        "Mentions reportUnusedDisableDirectives option or --report-unused-disable-directives flag",
+        "Does not invent flags that oxlint --help does not list"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "set up typescript eslint flat",
+      "prompt": "Set up typescript-eslint flat config with projectService in eslint.config.mjs for our app.",
+      "should_trigger": false,
+      "expected_output": "Not an oxlint task (ESLint configuration)",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 8,
+      "eval_name": "configure vitest coverage thresholds v8",
+      "prompt": "Configure vitest coverage thresholds and the v8 provider in vitest.config.ts.",
+      "should_trigger": false,
+      "expected_output": "Handled by the vitest skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 9,
+      "eval_name": "which tsconfig compileroptions should use",
+      "prompt": "Which tsconfig compilerOptions should I use for a Node 24 ESM library with isolatedDeclarations?",
+      "should_trigger": false,
+      "expected_output": "Handled by the typescript skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 10,
+      "eval_name": "set up pnpm workspace catalogs",
+      "prompt": "Set up a pnpm workspace with catalogs and shared devDependencies across packages.",
+      "should_trigger": false,
+      "expected_output": "Handled by the pnpm skill instead",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}

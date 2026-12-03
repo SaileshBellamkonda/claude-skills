@@ -1,0 +1,124 @@
+{
+  "skill_name": "tsdown",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "set up tsdown typescript library",
+      "prompt": "Set up tsdown for my TypeScript library so I can publish it to npm as ESM only with type declarations and an auto-generated exports map.",
+      "should_trigger": true,
+      "expected_output": "A tsdown.config.ts using defineConfig with entry src/index.ts, format 'esm', dts: true, exports: true, plus package.json changes (type module, files [\"dist\"], build script) and a note that outputs are .mjs/.d.mts on platform node.",
+      "files": [],
+      "expectations": [
+        "Imports defineConfig from 'tsdown'",
+        "Sets dts: true explicitly",
+        "Enables exports (true or an options object)",
+        "Adds a files field containing dist",
+        "Does not use removed options such as bundle, publicDir, outExtension or skipNodeModulesBundle"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "package needs work both require",
+      "prompt": "My package needs to work for both require() and import consumers. Update tsdown.config.ts to emit both and make sure the types are right for each.",
+      "should_trigger": true,
+      "expected_output": "format: ['esm', 'cjs'] with dts enabled, explaining .mjs/.d.mts and .cjs/.d.cts outputs, exports map with import/require conditions, and attw with profile 'node16'.",
+      "files": [],
+      "expectations": [
+        "Uses format: ['esm', 'cjs']",
+        "Mentions separate .d.mts and .d.cts declaration files",
+        "Configures attw with profile 'node16' or 'strict', not only 'esm-only'",
+        "Mentions the legacy CJS warning or checks.legacyCjs"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "convert tsup config ts tsdown",
+      "prompt": "Convert this tsup.config.ts to tsdown: entryPoints ['src/index.ts'], bundle: false, external: ['react'], noExternal: ['tiny-lib'], publicDir: 'public', cjsInterop: true.",
+      "should_trigger": true,
+      "expected_output": "tsdown.config.ts with entry, unbundle: true, deps: { neverBundle: ['react'], alwaysBundle: ['tiny-lib'] }, copy: 'public', cjsDefault: true, plus a note on default differences (esm format, clean true).",
+      "files": [],
+      "expectations": [
+        "Uses entry instead of entryPoints",
+        "Uses unbundle: true instead of bundle: false",
+        "Uses deps.neverBundle and deps.alwaysBundle instead of external/noExternal",
+        "Uses copy instead of publicDir",
+        "Uses cjsDefault instead of cjsInterop"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "m building node cli called",
+      "prompt": "I'm building a Node CLI called 'mytool' with tsdown. How do I make the bin field get generated and keep the shebang?",
+      "should_trigger": true,
+      "expected_output": "Add a cli entry whose source starts with #!/usr/bin/env node, enable exports with bin: { mytool: './src/cli.ts' } (or bin: true), explain tsdown preserves the shebang and makes the file executable.",
+      "files": [],
+      "expectations": [
+        "Adds the CLI file to entry",
+        "Uses exports.bin with a command map or true",
+        "States the source must begin with a #!/usr/bin/env node shebang"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "tsdown keeps bundling lodash es",
+      "prompt": "tsdown keeps bundling lodash-es into my dist even though I don't want it to, and I see an info message about bundled dependencies. Fix my config.",
+      "should_trigger": true,
+      "expected_output": "Explain that lodash-es is probably a devDependency or phantom dep and is bundled; move it to dependencies/peerDependencies or set deps.neverBundle, optionally deps.onlyBundle to whitelist.",
+      "files": [],
+      "expectations": [
+        "Explains that dependencies and peerDependencies are external by default while devDependencies get bundled when imported",
+        "Suggests deps.neverBundle or moving the package to dependencies",
+        "Does not recommend the deprecated external option as the primary fix"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "after installing typescript 7 tsdown",
+      "prompt": "After installing TypeScript 7, tsdown declaration generation started failing with tsgo errors. What should I change in tsdown.config.ts?",
+      "should_trigger": true,
+      "expected_output": "Explain the generator is auto-selected as tsgo when TS 7 is installed; options: enable isolatedDeclarations or set dts: { generator: 'oxc' }, or use TypeScript 6 with generator 'tsc'; ensure a tsconfig exists.",
+      "files": [],
+      "expectations": [
+        "Mentions dts.generator",
+        "Offers 'oxc' with isolatedDeclarations as an option",
+        "Does not use the removed dts.oxc: true or dts.tsgo: true booleans"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "configure vite s dev server",
+      "prompt": "Configure Vite's dev server proxy and HMR for my React app.",
+      "should_trigger": false,
+      "expected_output": "Handled by the vite skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 8,
+      "eval_name": "write vitest config coverage thresholds",
+      "prompt": "Write a Vitest config with coverage thresholds for my library.",
+      "should_trigger": false,
+      "expected_output": "Handled by the vitest skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 9,
+      "eval_name": "which tsconfig moduleresolution strict flags",
+      "prompt": "Which tsconfig moduleResolution and strict flags should my Node library use?",
+      "should_trigger": false,
+      "expected_output": "Handled by the typescript skill instead",
+      "files": [],
+      "expectations": []
+    },
+    {
+      "id": 10,
+      "eval_name": "set up pnpm workspace catalogs",
+      "prompt": "Set up a pnpm workspace with catalogs so all packages share the same dependency versions.",
+      "should_trigger": false,
+      "expected_output": "Handled by the pnpm skill instead",
+      "files": [],
+      "expectations": []
+    }
+  ]
+}

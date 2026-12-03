@@ -1,0 +1,36 @@
+{
+  // Shared strict base for TypeScript 7.0. Environment-neutral: no module, target,
+  // lib, types or file layout here; leaf configs set those.
+  // Paths use ${configDir}, so they resolve against the leaf config that extends this file.
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    // Type checking. `strict` is the default in 7.0; kept explicit for readers and older tools.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    // Unused locals/parameters are left to the linter; enable here if no linter runs.
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+
+    // Module syntax: what you write is what is emitted; type-only imports must say `type`.
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    // No enums, namespaces or parameter properties: code stays strippable by Node and fast transpilers.
+    "erasableSyntaxOnly": true,
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+
+    // Ambient types are opt-in (7.0 default is []); leaf configs list what they need.
+    "types": [],
+
+    // Speed and hygiene.
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "incremental": true,
+    "tsBuildInfoFile": "${configDir}/node_modules/.cache/tsbuildinfo/tsconfig.tsbuildinfo"
+  }
+}

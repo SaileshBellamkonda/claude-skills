@@ -1,0 +1,75 @@
+# pnpm-workspace.yaml template for pnpm 12.x (verified against 12.15.0).
+# Copy to the repository root, delete what you do not need.
+# pnpm 12 reports unknown keys here; with a satisfied pnpm pin (devEngines.packageManager)
+# an unknown key FAILS the command (ERR_PNPM_UNRECOGNIZED_WORKSPACE_SETTINGS). Do not invent keys.
+# All keys are camelCase. Registry auth tokens never go here (use a user-level .npmrc).
+
+# --- Workspace projects -------------------------------------------------------
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "!**/test/fixtures/**"   # exclusions start with "!"
+
+# --- Catalogs: one version per dependency across the repo ---------------------
+# Reference with "catalog:" (default catalog) or "catalog:<name>" in package.json.
+catalog:
+  typescript: ^7.0.2
+  vitest: ^5.0.5
+catalogs:
+  react19:
+    react: ^19.0.0
+    react-dom: ^19.0.0
+# manual (default) | prefer | strict - how `pnpm add` uses the default catalog
+catalogMode: prefer
+# Remove catalog entries no project references anymore (replaces cleanupUnusedCatalogs)
+catalogPrune: true
+
+# --- Dependency build scripts (postinstall etc.) ------------------------------
+# Unlisted packages with build scripts are blocked; with strictDepBuilds (default true)
+# the install fails until each one is decided. pnpm appends undecided entries as
+# "set this to true or false" - replace them with true/false.
+allowBuilds:
+  esbuild: true
+  core-js: false
+
+# --- Supply-chain policy -------------------------------------------------------
+minimumReleaseAge: 1440            # minutes; default 1440. Explicit value => strict by default
+minimumReleaseAgeExclude:
+  - "@my-org/*"                    # your own packages publish and get consumed immediately
+trustPolicy: no-downgrade          # fail if a version has weaker provenance than earlier ones
+trustPolicyIgnoreAfter: 525600     # minutes; skip the trust check for versions older than ~1 year
+blockExoticSubdeps: true           # default true: no git/tarball-URL transitive deps
+
+# --- Overrides / patches / extensions -----------------------------------------
+overrides:
+  "lodash@<4.17.21": "^4.17.21"      # force a minimum for vulnerable ranges
+  "some-parent>left-pad": "-"        # drop a dependency under one parent
+  # "typescript": "catalog:"         # tie an override to the catalog
+# Written by `pnpm patch-commit`; keys: name, name@version or name@range.
+#   "some-pkg@1.2.3": patches/some-pkg@1.2.3.patch
+patchedDependencies: {}
+# Add missing deps/peers to a dependency's manifest without patching its code:
+#   "react-redux@1":
+#     peerDependencies:
+#       react-dom: "*"
+packageExtensions: {}
+
+# --- Peers ---------------------------------------------------------------------
+autoInstallPeers: true             # default
+strictPeerDependencies: false      # default; true fails on missing/invalid peers
+peerDependencyRules:
+  ignoreMissing: []
+  allowedVersions: {}
+
+# --- node_modules layout -------------------------------------------------------
+nodeLinker: isolated               # default; "hoisted" for tools that cannot follow symlinks
+publicHoistPattern: []             # default since pnpm 10: hoist nothing to root node_modules
+
+# --- Workspace linking -----------------------------------------------------------
+linkWorkspacePackages: false       # default; use workspace: ranges explicitly
+saveWorkspaceProtocol: rolling     # default; pnpm add writes workspace:^ / workspace:~ / workspace:*
+injectWorkspacePackages: false     # true = hard-linked copies instead of symlinks
+
+# --- Run / CI behaviour ----------------------------------------------------------
+verifyDepsBeforeRun: install       # default; "error" makes `pnpm run` fail on stale node_modules
+engineStrict: false                # true = fail on incompatible engines.node

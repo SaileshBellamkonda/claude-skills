@@ -1,0 +1,70 @@
+# GitHub Actions CI for a TypeScript + Node 24 project: install -> lint -> typecheck -> test -> build.
+# Copy to .github/workflows/ci.yml. Assumes the package.json scripts from the ts-toolchain skill's package.json asset
+# (lint/typecheck/test/build); the steps call the tools directly so the flags are visible here.
+#
+# Action versions (checked 2026-12-02 on each action's GitHub page; re-check before use, majors move):
+#   actions/checkout@v7, pnpm/setup@v3 (installs pnpm >= 11 and the Node runtime), actions/upload-artifact@v7.
+#   Pin to a full commit SHA if your security policy requires it.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # Installs pnpm (version from devEngines.packageManager / packageManager in package.json) and Node 24,
+      # and caches the pnpm store keyed on the lockfile. `install: false` so the frozen install below is explicit.
+      # Alternative if you prefer setup-node: install pnpm first (pnpm/setup with `install: false` and no runtime,
+      # or `npm i -g pnpm@12`), then `actions/setup-node@v7` with `node-version: 24` and `cache: pnpm`
+      # (setup-node's pnpm cache requires pnpm to be on PATH already).
+      - uses: pnpm/setup@v3
+        with:
+          runtime: node@24
+          cache: true
+          install: false
+
+      # Fails if pnpm-lock.yaml is out of date instead of rewriting it.
+      - run: pnpm install --frozen-lockfile
+
+      # Lint first: fastest feedback. Type-aware rules run through oxlint-tsgolint (must be a devDependency).
+      # In GitHub Actions oxlint picks the `github` output format automatically (inline annotations).
+      # Monorepo note: if packages type-check against each other's built .d.ts, run the build of referenced
+      # packages before this step (or resolve workspace imports to source via a custom condition).
+      - run: pnpm exec oxlint --type-aware --deny-warnings
+
+      # Type check only; the build step emits. Use `tsc -b` instead for a solution tsconfig with project references.
+      # On small runners, cap memory/CPU with `--checkers 2`.
+      - run: pnpm exec tsc --noEmit
+
+      # Setting --reporter replaces the defaults, so list `default` explicitly. junit goes to a file for upload;
+      # github-actions adds annotations and a job summary.
+      - run: >-
+          pnpm exec vitest run --coverage
+          --reporter=default --reporter=junit --reporter=github-actions
+          --outputFile.junit=reports/junit.xml
+
+      - run: pnpm exec tsdown
+
+      - name: Upload test and coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            reports/
+            coverage/
+          if-no-files-found: ignore

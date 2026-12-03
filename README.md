@@ -45,7 +45,15 @@ Skills are namespaced by plugin, for example `/workflow:plan-create`.
                 └── SKILL.md    # Skill definition
 ```
 
-`.claude/skills/skill-authoring` is a symbolic link to `plugins/skill-tools/skills/skill-authoring`, so the skill is available while you work in this repository without installing the plugin. On Windows, clone with symbolic links enabled (`git clone -c core.symlinks=true ...`, with Developer Mode on).
+## Working in this repository
+
+`.claude/settings.json` adds this checkout as the `claude-skills` marketplace and enables the `skill-tools` plugin, so the `skill-authoring` skill is available while you work here. Claude Code applies these settings only after you trust the folder. If the skill is not listed after that, install the plugin for yourself:
+
+```bash
+claude plugin install skill-tools@claude-skills --scope local
+```
+
+The plugin is read straight from `plugins/skill-tools`, so edits to the skill apply without reinstalling.
 
 ## Adding a plugin
 

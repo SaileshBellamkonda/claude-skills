@@ -62,11 +62,13 @@ Result result = await pipeline.ExecuteAsync(
 - Retry only what is safe: HTTP `GET`, idempotent keyed writes. Do not retry on caller cancellation, validation errors or non-transient 4xx (408 and 429 are the usual transient exceptions).
 - Register pipelines in DI with `services.AddResiliencePipeline("orders", builder => builder.AddRetry(...))` and resolve with `ResiliencePipelineProvider<string>.GetPipeline("orders")`. Pipelines registered this way emit Polly telemetry (metrics and logs).
 - Generic pipelines (`ResiliencePipelineBuilder<HttpResponseMessage>`) let `ShouldHandle` inspect results, not just exceptions.
+- Honour a `Retry-After` response header with a `DelayGenerator` that reads it and caps it: `MaxDelay` caps only the computed backoff, never a `DelayGenerator` result, and returning `null` keeps the computed delay. The HTTP standard handler reads the header by default ([networking-http.md](../../runtime/networking-http.md#http-resilience)).
 - Avoid stacking two retry layers (for example a Polly retry around a client that already retries); multiply attempts and delays accidentally otherwise.
 
 ## Sources
 
 - [Polly documentation](https://www.pollydocs.org/)
 - [Build resilient HTTP apps](https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience)
+- [Polly retry strategy source (DelayGenerator and MaxDelay)](https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Retry/RetryResilienceStrategy.cs)
 
 Verified against Polly 8 documentation on 2026-12-02.

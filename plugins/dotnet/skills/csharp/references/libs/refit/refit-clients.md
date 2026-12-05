@@ -13,6 +13,7 @@ Applies to: Refit with its source generator (Roslyn 4.8+, .NET SDK 8.0.100+); th
 - [Packages](#packages)
 - [Interface conventions](#interface-conventions)
 - [Results and errors](#results-and-errors)
+- [Streaming and timeouts](#streaming-and-timeouts)
 - [Registration](#registration)
 - [Pagination](#pagination)
 - [Trimming and Native AOT](#trimming-and-native-aot)
@@ -56,6 +57,9 @@ public interface IOrdersApi
   and the rest; the attribute overrides `RefitSettings.CollectionFormat`.
 - Every method takes `CancellationToken cancellationToken = default` last; Refit passes it to `HttpClient`.
 - Document each method's expected response type and error conditions in its XML comment.
+- Bind enums the server owns as `string` in client DTOs, or map them with a fallback: a member the server adds later
+  makes `JsonStringEnumConverter` throw `JsonException` for the whole response, and a numeric enum silently takes an
+  undefined value.
 
 ## Results and errors
 
@@ -68,6 +72,29 @@ public interface IOrdersApi
 - A custom `RefitSettings.ExceptionFactory` must produce an `ApiException`; any other exception type is dropped from
   wrapper results (`Error` stays `null`).
 - `EnsureSuccessStatusCodeAsync()` / `EnsureSuccessfulAsync()` turn a wrapper back into a throw.
+
+## Streaming and timeouts
+
+- Refit sends every request whose method returns a result or a stream with `HttpCompletionOption.ResponseHeadersRead`
+  (a plain `Task` method uses the default). `HttpClient.Timeout` and the resilience
+  handler's timeouts therefore stop at the headers, and `MaxResponseContentBufferSize` does not apply: reading and
+  deserializing the body is bounded only by the method's `CancellationToken` or by Refit's `[Timeout(milliseconds)]`
+  method attribute, which covers sending and deserializing.
+- Error bodies are read into `ApiException.Content` without a limit by default; set
+  `RefitSettings.Exceptions.MaxExceptionContentLength` for untrusted servers.
+- `IAsyncEnumerable<T>` is a supported return type: Refit yields items as it parses a JSON array, JSON Lines or a
+  `text/event-stream` (server-sent events) body, without buffering. The method's `CancellationToken` cancels the request
+  and the read. The configured serializer must implement `IStreamingContentSerializer`, otherwise the call throws
+  `NotSupportedException`.
+
+```csharp
+public interface IOrderExportApi
+{
+    [Get("/api/orders/export")]
+    [Timeout(300_000)]   // the deadline covers the whole stream; omit it for a long-lived feed
+    IAsyncEnumerable<OrderDto> ExportAsync(CancellationToken cancellationToken = default);
+}
+```
 
 ## Registration
 
@@ -168,5 +195,13 @@ The empty-page check stops the loop when the server's total and its pages disagr
 - [Refit: dependency injection](https://www.reactiveui.net/documentation/refit/clients/dependency-injection/)
 - [Refit: JSON serialization](https://www.reactiveui.net/documentation/refit/serialization/json/)
 - [Refit: trimming and Native AOT](https://www.reactiveui.net/documentation/refit/aot/)
+- [Refit README (streaming, return types)](https://github.com/reactiveui/refit/blob/main/README.md)
+- [Refit release notes (streaming formats)](https://github.com/reactiveui/refit/blob/main/docs/breaking-changes.md)
+- [Refit source: request execution (ResponseHeadersRead, per-call timeout, streaming)](https://github.com/reactiveui/refit/blob/main/src/Refit.Shared/RequestExecutionHelpers.cs)
+- [Refit source: TimeoutAttribute](https://github.com/reactiveui/refit/blob/main/src/Refit/TimeoutAttribute.cs)
+- [Refit source: RefitExceptionsSettings](https://github.com/reactiveui/refit/blob/main/src/Refit/RefitExceptionsSettings.cs)
+- [Refit streaming example](https://github.com/reactiveui/refit/blob/main/src/examples/Documentation/Streaming/IStreamingApi.cs)
+- [JsonStringEnumConverter](https://learn.microsoft.com/en-us/dotnet/api/system.text.json.serialization.jsonstringenumconverter)
+- [System.Text.Json EnumConverter source (unknown names throw)](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Text.Json/src/System/Text/Json/Serialization/Converters/Value/EnumConverter.cs)
 
 Verified against Refit documentation (updated 2026-12-04) on 2026-12-05.

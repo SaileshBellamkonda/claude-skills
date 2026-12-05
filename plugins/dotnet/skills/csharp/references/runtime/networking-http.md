@@ -159,7 +159,28 @@ Standard handler order and defaults, outermost first:
 
 - Retries and breaker handle HTTP 5xx, 408, 429, `HttpRequestException` and `TimeoutRejectedException`.
 - Pitfall: retries apply to every HTTP method by default. Disable them for non-idempotent calls: `options.Retry.DisableForUnsafeHttpMethods();` (POST, PATCH, PUT, DELETE, CONNECT) or `DisableFor(HttpMethod.Post)`.
-- Pitfall: the 30 s total timeout and 10 s attempt timeout also bound large downloads and streaming; raise them for those clients (`options.TotalRequestTimeout`, `options.AttemptTimeout`) instead of removing resilience.
+- Pitfall: the 30 s total timeout and 10 s attempt timeout end when the response headers arrive. `HttpClient` buffers a `ResponseContentRead` body after the handler chain has returned, and a `ResponseHeadersRead` body is read later still, so neither bounds a slow download. Raise them for endpoints slow to answer (`options.TotalRequestTimeout`, `options.AttemptTimeout`); bound the body with `HttpClient.Timeout` (buffered) or your own token (streamed).
+- `Retry-After` is honoured by default (`options.Retry.ShouldRetryAfterHeader`, default `true`): the server's delay replaces the computed backoff and `MaxDelay` does not cap it; only the total timeout ends the wait, by failing the call. To cap it, set your own `DelayGenerator` with a cap below the remaining total budget:
+
+```csharp
+builder.AddStandardResilienceHandler(static options =>
+{
+    options.Retry.DelayGenerator = static args =>
+    {
+        TimeSpan? retryAfter = args.Outcome.Result?.Headers.RetryAfter switch
+        {
+            { Delta: TimeSpan delta } => delta,
+            { Date: DateTimeOffset date } => date - DateTimeOffset.UtcNow,
+            _ => null   // no header: keep the computed backoff
+        };
+        TimeSpan? capped = retryAfter is TimeSpan value   // cap well below TotalRequestTimeout (30 s)
+            ? TimeSpan.FromTicks(Math.Clamp(value.Ticks, 0, TimeSpan.FromSeconds(10).Ticks))
+            : null;
+        return ValueTask.FromResult(capped);
+    };
+});
+```
+
 - Add one resilience handler per client. To replace, call `RemoveAllResilienceHandlers()` first, then `AddStandardHedgingHandler()` or `AddResilienceHandler("name", builder => { ... })`.
 - Hedging (`AddStandardHedgingHandler`) sends parallel attempts to slow endpoints; use it only for idempotent reads.
 - Polly raises `TimeoutRejectedException`, not `TimeoutException`; include it in custom `ShouldHandle` predicates.
@@ -169,8 +190,10 @@ Standard handler order and defaults, outermost first:
 ## Timeouts and cancellation
 
 - `HttpClient.Timeout` defaults to 100 seconds and covers the whole call including reading the body when `HttpCompletionOption.ResponseContentRead` (the default). On expiry the call throws `TaskCanceledException` whose inner exception is `TimeoutException`; caller cancellation throws `TaskCanceledException` without it.
+- With `ResponseHeadersRead` the timeout stops where the headers end; reading the streamed body is bounded only by the token you pass to the read (a linked source with `CancelAfter`).
 - Pass the caller's `CancellationToken` to every `HttpClient` method. For per-call limits combine tokens: `using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); cts.CancelAfter(TimeSpan.FromSeconds(5));`.
-- Prefer a resilience pipeline timeout over setting `HttpClient.Timeout` per client, and use `Timeout.InfiniteTimeSpan` on `HttpClient.Timeout` when the pipeline owns timeouts.
+- Prefer a resilience pipeline timeout over setting `HttpClient.Timeout` per client, and use `Timeout.InfiniteTimeSpan` on `HttpClient.Timeout` when the pipeline owns timeouts. Pipeline timeouts end at the headers, so a client that reads large or slow bodies then needs a body deadline of its own.
+- Long polling: the client's deadline (attempt timeout or `HttpClient.Timeout`) must exceed the server's hold time; otherwise every idle poll ends as a client timeout, which the standard handler then retries.
 - `ConnectTimeout` bounds only connection establishment; `Timeout` bounds the request.
 - Cancellation sources, linked tokens and `Task.WaitAsync`: [async-threading-time.md](async-threading-time.md).
 
@@ -310,6 +333,11 @@ Related: logging and metrics for HTTP are in [logging-diagnostics-telemetry.md](
 - [IHttpClientFactory](https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory)
 - [Keyed DI support in IHttpClientFactory](https://learn.microsoft.com/en-us/dotnet/core/extensions/httpclient-factory-keyed-di)
 - [Build resilient HTTP apps](https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience)
+- [HttpCompletionOption (timeout with ResponseHeadersRead)](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpcompletionoption)
+- [HttpClient.Timeout](https://learn.microsoft.com/en-us/dotnet/api/system.net.http.httpclient.timeout)
+- [HttpClient source (body buffered after the handler chain)](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Net.Http/src/System/Net/Http/HttpClient.cs)
+- [HttpRetryStrategyOptions source (ShouldRetryAfterHeader)](https://github.com/dotnet/extensions/blob/main/src/Libraries/Microsoft.Extensions.Http.Resilience/Polly/HttpRetryStrategyOptions.cs)
+- [Polly retry strategy source (DelayGenerator replaces the capped delay)](https://github.com/App-vNext/Polly/blob/main/src/Polly.Core/Retry/RetryResilienceStrategy.cs)
 - [QUIC overview](https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/quic/quic-overview)
 - [What's new in .NET libraries for .NET 9](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-9/libraries)
 - [What's new in .NET libraries for .NET 10](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries)

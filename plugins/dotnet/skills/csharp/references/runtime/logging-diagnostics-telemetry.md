@@ -68,6 +68,8 @@ public sealed partial class ImportService(ILogger<ImportService> logger)
 - Use unique event ids (the generator warns on duplicates within a type); see the next section for ranges per library.
 - Generic logging methods are supported `.NET 11`, mainly to avoid boxing; `allows ref struct` is not (SYSLIB1011).
 - Format specifiers work: `"Value is {Value:E}"`.
+- The rendered message uses the invariant culture whatever `CurrentCulture` is (`1234.5` under `de-DE` too), in the generator and `LoggerMessage.Define` alike; the text is never localized.
+- A fixed-level message with no placeholders is emitted exactly as written: `"Literal {{braces}}"` logs the doubled braces, while the same escape renders `{braces}` once the message has a placeholder or a dynamic level. Avoid literal braces in argument-less messages.
 - Prefer the generator for every hot or repeated message; `LoggerMessage.Define` supports at most six parameters and no dynamic level.
 - In Native AOT projects use the generator exclusively; see [../aot/aot-friendly-patterns.md](../aot/aot-friendly-patterns.md).
 
@@ -120,6 +122,7 @@ builder.Logging.AddFilter("MyApp.Noisy", LogLevel.Warning);
 - The default host adds Console, Debug, EventSource and (Windows) EventLog providers; configuration under `Logging:` is read automatically and reloads for file providers.
 - Provider-specific sections override `Logging:LogLevel` for that provider; the most specific category prefix wins.
 - Production: structured output (`AddJsonConsole`) to stdout and let the platform ship it. Third-party sinks (Serilog and similar) plug in through `ILoggerFactory`; keep call sites on `ILogger<T>`.
+- Serilog (`Serilog.Extensions.Logging`) takes the template from the `{OriginalFormat}` state entry, re-parses it and renders it with its own formatting, binding placeholders to state entries by exact, case-sensitive name. The generator and `LoggerMessage.Define` key each entry by the placeholder's spelling, so the generator's case-insensitive parameter match is safe; hand-built state (`IReadOnlyList<KeyValuePair<string, object?>>`) must match the template's casing.
 - Unit tests: `NullLogger<T>.Instance`, or a fake provider; see [../style/testing.md](../style/testing.md).
 
 ## Redaction and compliance
@@ -176,6 +179,8 @@ public sealed class OrderProcessor
 - `Activity.Current` flows through `AsyncLocal`; parent and child spans link automatically, and `HttpClient` and ASP.NET Core propagate W3C `traceparent` headers.
 - Use `ActivityKind.Client`, `Server`, `Producer`, `Consumer` for remote operations; follow OpenTelemetry semantic-convention tag names.
 - Keep tags low in cardinality and free of secrets or personal data.
+- Span (activity) names are low in cardinality: the operation (`ProcessOrder`), never an instance, execution or user id (`ProcessOrder/314159`); put the id in a tag.
+- `StartActivity` without an explicit parent context uses `Activity.Current`, which is an `AsyncLocal` and so flows into a long-running loop from whatever was current when it started. A worker loop that starts one root span per iteration sets `Activity.Current = null` first, or every iteration nests under an unrelated parent.
 - `Activity.AddLink` after creation `.NET 9`; `ActivitySourceOptions` and `TelemetrySchemaUrl` (also on `Meter`) `.NET 10`.
 - `.NET 10`: out-of-process serialization now includes activity events and links; rate-limited sampling of root activities is available (`[AS]*/-ParentRateLimitingSampler(100)` in `FilterAndPayloadSpecs`).
 - `.NET 11`: `AddTracing` in `Microsoft.Extensions.Diagnostics` with `EnableTracing` and `DisableTracing` rules (also from configuration); `ActivitySourceFactory` is new and `ActivitySource` is unsealed.
@@ -295,7 +300,9 @@ Install as .NET tools: `dotnet tool install --global dotnet-counters` (or run on
 
 ## Health checks
 
-Liveness and readiness endpoints, `IHealthCheck` and publishing are ASP.NET Core concerns: see [../aspnetcore/errors-problem-details-health.md](../aspnetcore/errors-problem-details-health.md).
+Health checks are not ASP.NET Core-only. `IHealthCheck` and `IHealthCheckPublisher` (package `Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions`), `AddHealthChecks`, `HealthCheckService` and the publisher hosted service (`Microsoft.Extensions.Diagnostics.HealthChecks`) work in any generic host, a worker included: inject `HealthCheckService` and call `CheckHealthAsync`. Ready-made checks: `AddResourceUtilizationHealthCheck` (`Microsoft.Extensions.Diagnostics.HealthChecks.ResourceUtilization`), `AddApplicationLifecycleHealthCheck` (`Microsoft.Extensions.Diagnostics.HealthChecks.Common`).
+
+Only the HTTP endpoints (`MapHealthChecks`, liveness and readiness probes) need ASP.NET Core: see [../aspnetcore/errors-problem-details-health.md](../aspnetcore/errors-problem-details-health.md).
 
 ## Additions by release
 
@@ -319,5 +326,13 @@ Liveness and readiness endpoints, `IHealthCheck` and publishing are ASP.NET Core
 - [What's new in .NET 11 runtime](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/runtime)
 - [What's new in the SDK and tooling for .NET 11](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/sdk)
 - [OpenTelemetry .NET](https://opentelemetry.io/docs/languages/dotnet/)
+- [OpenTelemetry trace API: span names](https://github.com/open-telemetry/opentelemetry-specification/blob/main/specification/trace/api.md)
+- [.NET app health checks](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/diagnostic-health-checks)
+- [Health checks packages source](https://github.com/dotnet/aspnetcore/tree/main/src/HealthChecks)
+- [LoggerMessage generator emitter source](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Logging.Abstractions/gen/LoggerMessageGenerator.Emitter.cs)
+- [LogValuesFormatter source](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Logging.Abstractions/src/LogValuesFormatter.cs)
+- [ActivitySource source (parent from Activity.Current)](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Diagnostics.DiagnosticSource/src/System/Diagnostics/ActivitySource.cs)
+- [Activity source (Activity.Current is AsyncLocal)](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Diagnostics.DiagnosticSource/src/System/Diagnostics/Activity.cs)
+- [Serilog.Extensions.Logging: SerilogLogger](https://github.com/serilog/serilog-extensions-logging/blob/dev/src/Serilog.Extensions.Logging/Extensions/Logging/SerilogLogger.cs)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

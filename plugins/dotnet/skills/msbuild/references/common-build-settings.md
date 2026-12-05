@@ -11,6 +11,7 @@ Applies to: .NET SDK 8–10+ (MSBuild)
 - [Analyzers and code style](#analyzers-and-code-style)
 - [Warnings and CI builds](#warnings-and-ci-builds)
 - [Deterministic builds](#deterministic-builds)
+- [Package copies in local builds](#package-copies-in-local-builds)
 - [Generated files and generators](#generated-files-and-generators)
 - [NuGet audit](#nuget-audit)
 - [Source-generator and analyzer project references](#source-generator-and-analyzer-project-references)
@@ -119,6 +120,30 @@ Never read the clock, a machine name, a random value or an environment variable 
 SDK hashes the assembly attributes, rewrites the generated assembly info and forces a recompile on every build. SourceLink is bundled with the .NET SDK
 (the preprocessed output of a plain project already imports the SDK's `Microsoft.SourceLink.GitHub` props): do not add a `Microsoft.SourceLink.*` package
 reference just to get repository metadata.
+
+## Package copies in local builds
+
+Every application and test project copies each package assembly it reaches into its own output folder (`CopyLocalLockFileAssemblies` defaults to `true`
+for executables, `false` for class libraries), once per project, clone and worktree. Outside `Release`, resolve them from the global packages folder instead:
+
+```xml
+<!-- WHY: local output probes the global packages folder (through runtimeconfig.dev.json) instead of copying every package per project. -->
+<PropertyGroup Label="Local package resolution" Condition=" '$(Configuration)' != 'Release' ">
+	<CopyLocalLockFileAssemblies Condition=" '$(CopyLocalLockFileAssemblies)' == '' ">false</CopyLocalLockFileAssemblies>
+	<GenerateRuntimeConfigDevFile Condition=" '$(GenerateRuntimeConfigDevFile)' == '' ">true</GenerateRuntimeConfigDevFile>
+</PropertyGroup>
+```
+
+- Set both in the `AfterMicrosoftNetSdkProps` hook file (`Configuration` is known there, the project body is not yet evaluated); the SDK fills either one
+  only when it is still empty. The pair belongs together: since .NET SDK 6.0.100 `<name>.runtimeconfig.dev.json`, which adds the global packages folder
+  as a probing path, is no longer written unless `GenerateRuntimeConfigDevFile` is `true`; without it, an application built with copy-local off cannot find its packages.
+- The output then depends on the global packages folder of the machine that built it: restore again after clearing that folder, and never copy or deploy
+  build output. `dotnet publish` copies every dependency in every configuration, so deploy with it.
+- An existing output folder that still holds package copies uses them first: run `dotnet clean` for the configuration once after switching.
+- `Release` (CI, pack, publish) keeps the SDK default. A project that must keep its packages beside it sets `CopyLocalLockFileAssemblies` to `true` in its
+  own file with a reason comment: a plugin (`EnableDynamicLoading`, which the SDK would otherwise default to `true` but
+  this hook pre-empts) or anything that loads assemblies from its output folder by path. The Blazor WebAssembly SDK
+  already sets it to `true` in its targets.
 
 ## Generated files and generators
 
@@ -263,6 +288,7 @@ in lockstep. The `test` section and `paths` need the .NET 10 SDK, so pin `sdk.ve
 | `GlobalPackageReference` for repository-wide analyzers | Per-project analyzer references that drift |
 | `latestFeature` or `latestMinor` roll-forward | A bare `sdk.version` with the default `patch` policy on build agents |
 | A generator referenced with `OutputItemType="Analyzer"` | A generator referenced as a normal assembly |
+| Copy-local off plus `GenerateRuntimeConfigDevFile` outside `Release` | Copy-local off without the dev runtime config, or in the configuration that publishes and packs |
 
 See [pitfalls.md](pitfalls.md) and [deprecations.md](deprecations.md) for failures and retired settings.
 
@@ -275,5 +301,6 @@ See [pitfalls.md](pitfalls.md) and [deprecations.md](deprecations.md) for failur
 - https://learn.microsoft.com/en-us/nuget/concepts/auditing-packages
 - https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management
 - https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview
+- https://learn.microsoft.com/en-us/dotnet/core/compatibility/sdk/6.0/runtimeconfigdev-file
 
 Verified against .NET SDK 10.0.401 (MSBuild) on 2026-12-02.

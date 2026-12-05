@@ -5,7 +5,7 @@
 
 	Purpose:
 	- Make IsPackable known in the props phase and derive the release-candidate version suffix.
-	- Per-configuration and packable-only defaults (symbols, source embedding, license).
+	- Per-configuration and packable-only defaults (symbols, source embedding, license, local package resolution).
 	- NuGet audit settings for restore.
 	- Central global usings that a project may remove.
 
@@ -34,6 +34,18 @@
 		<SymbolPackageFormat Condition=" '$(SymbolPackageFormat)' == '' ">snupkg</SymbolPackageFormat>
 		<PublishRepositoryUrl Condition=" '$(PublishRepositoryUrl)' == '' ">true</PublishRepositoryUrl>
 		<EmbedUntrackedSources Condition=" '$(EmbedUntrackedSources)' == '' ">true</EmbedUntrackedSources>
+	</PropertyGroup>
+
+	<!--
+		WHY outside Release: local application and test output probes the global packages folder through
+		<name>.runtimeconfig.dev.json instead of copying every package assembly into each output folder. The output is then
+		tied to this machine's global packages folder: deploy with dotnet publish, which always copies. Release (CI, pack,
+		publish) keeps the SDK default; a project that must keep its packages beside it (a plugin with EnableDynamicLoading,
+		anything that loads assemblies from its output folder by path) sets CopyLocalLockFileAssemblies to true with a reason comment. Run dotnet clean once after switching an existing tree.
+	-->
+	<PropertyGroup Label="Local package resolution" Condition=" '$(Configuration)' != 'Release' ">
+		<CopyLocalLockFileAssemblies Condition=" '$(CopyLocalLockFileAssemblies)' == '' ">false</CopyLocalLockFileAssemblies>
+		<GenerateRuntimeConfigDevFile Condition=" '$(GenerateRuntimeConfigDevFile)' == '' ">true</GenerateRuntimeConfigDevFile>
 	</PropertyGroup>
 
 	<!-- TODO: replace MIT with the license expression of the repository. -->

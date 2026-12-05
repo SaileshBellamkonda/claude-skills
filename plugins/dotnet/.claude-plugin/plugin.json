@@ -1,7 +1,7 @@
 {
   "name": "dotnet",
   "description": "Skills for C#, ASP.NET Core, EF Core, MSBuild and Razor/Blazor development",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": {
     "name": "Sailesh Bellamkonda"
   },

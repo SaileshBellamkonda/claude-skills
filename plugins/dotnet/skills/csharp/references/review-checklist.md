@@ -283,7 +283,7 @@ Applies when the project sets `PublishAot`, `PublishTrimmed` or `IsAotCompatible
 
 ## Documentation
 
-- [ ] Every public type and member has XML documentation, including `<exception>` and cancellation remarks — [style/code-quality.md](style/code-quality.md#xml-documentation)
+- [ ] Every public type and member has XML documentation in the default profile: `<summary>` and `<remarks>` on types, `<value>` on properties, `<exception>` on implementations, the fixed cancellation and task wording, canonical tag order — [style/xml-documentation.md](style/xml-documentation.md)
 - [ ] Comments explain why, not what — [style/code-quality.md](style/code-quality.md#comments)
 - [ ] New or changed endpoints carry OpenAPI metadata (summary, responses, auth) — [aspnetcore/openapi.md](aspnetcore/openapi.md#endpoint-metadata)
 - [ ] Behavior changes, new settings and migrations are noted where users will look (README, changelog, release notes)

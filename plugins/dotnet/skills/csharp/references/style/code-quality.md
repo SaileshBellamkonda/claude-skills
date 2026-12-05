@@ -1,7 +1,7 @@
 # C# Code Quality
 
 Guard clauses, async and cancellation, resource management, error handling, performance defaults, code organization
-and XML documentation basics.
+and a pointer to the XML documentation profile.
 
 Applies to: C# 12+ / .NET 8+ (editorconfig-based style). These are defaults; a project's own conventions win.
 
@@ -58,7 +58,7 @@ public void Process(Customer customer, string orderId, int quantity)
 
 | Rule | Reason |
 |---|---|
-| Every async method that can be cancelled takes `CancellationToken cancellationToken = default` as the **last** parameter | callers can opt in without breaking call sites |
+| Every async method takes `CancellationToken cancellationToken = default` as the **last** parameter; only a method whose signature a framework dictates (an override, an event handler, a framework callback) is exempt | callers can opt in without breaking call sites, and no method has to be changed later to become cancellable |
 | Pass the token to every downstream async call | cancellation propagates end to end |
 | Name the method with the `Async` suffix | the signature tells callers it returns an awaitable |
 | `ConfigureAwait(false)` on every `await` in library code | avoids capturing a synchronization context and deadlocks; analyzer CA2007 flags omissions |
@@ -86,12 +86,13 @@ public async Task<Customer?> GetCustomerAsync(
 - A method that only forwards another task may return it directly (`return _inner.RunAsync(token);`) instead of
   `async`/`await`. Keep `async`/`await` when the call sits inside a `try` or `using`, or when the scope must outlive
   the call.
-- Document cancellation behaviour: the `cancellationToken` `<param>` text, and an
-  `<exception cref="OperationCanceledException">` entry.
+- Document cancellation with the fixed `cancellationToken` `<param>` text and the cancellation sentence in `<remarks>`;
+  see [xml-documentation.md](xml-documentation.md#async-and-cancellation-wording).
 - Use `ValueTask<T>` for hot paths that often complete synchronously. Await a `ValueTask` exactly once; never read
   `.Result` unless it is known complete.
 - Do not wrap I/O in `Task.Run`. Reserve it for pushing CPU-bound work off a UI or request thread.
-- Use `IAsyncEnumerable<T>` for paginated or streaming results.
+- Use `IAsyncEnumerable<T>` for paginated or streaming results. Use `long` for offsets and totals that can
+  exceed `int.MaxValue` (for example an `X-Total-Count` header), and parse them with `CultureInfo.InvariantCulture`.
 
 ## Resource management
 
@@ -207,55 +208,57 @@ catch (Exception ex)
 - Return early with guard clauses; avoid deep nesting.
 - An internal class that is only instantiated by reflection or dependency injection triggers CA1812; suppress it with
   a justification: `[SuppressMessage("Performance", "CA1812", Justification = "Instantiated by dependency injection")]`.
+- When an implementation must be swappable, one option: interfaces in an abstractions package
+  (`Contoso.Orders.Abstractions`), an internal implementation registered through an `Add{Feature}` extension, and the
+  choice made in the composition root (the host's `Program.cs`).
 
 ## DTOs and records
 
 ```csharp
 /// <summary>
-/// Represents a customer.
+/// Represents a customer as the ordering API exchanges it.
 /// </summary>
+/// <remarks>
+/// Instances are immutable; create a changed copy with a <see langword="with"/> expression.
+/// </remarks>
 public sealed record Customer
 {
     /// <summary>Gets the unique customer identifier.</summary>
+    /// <value>A non-empty identifier assigned by the customer store.</value>
     public required string Id { get; init; }
 
-    /// <summary>Gets the customer display name.</summary>
+    /// <summary>Gets the name shown on invoices and in the portal.</summary>
+    /// <value>A non-empty display name.</value>
     public required string Name { get; init; }
 
-    /// <summary>Gets the customer email address, or <see langword="null"/> if not provided.</summary>
+    /// <summary>Gets the address that receives order confirmations.</summary>
+    /// <value>A valid email address, or <see langword="null"/> when none was provided.</value>
     public string? Email { get; init; }
 }
 ```
 
 - `sealed record` for immutability; `required` on every mandatory property; `init` accessors.
 - Document every property on a public DTO, and say what `null` means for each optional one.
+- One simple partial-update shape makes every changeable property nullable, with `null` meaning "no change"; only the
+  key is `required` (XML documentation omitted for brevity). JSON Merge Patch or an optional wrapper are alternatives:
+
+```csharp
+public sealed record UpdateCustomerRequest
+{
+    public required string Id { get; init; }
+    public string? Name { get; init; }  // null = no change
+    public string? Email { get; init; } // null = no change
+}
+```
+
+  When a field must also be clearable, `null` cannot carry both meanings: use a separate flag or an optional wrapper.
 
 ## XML documentation
 
-- Document every public and protected type and member, extension methods included. A missing comment is compiler
-  warning CS1591 when documentation generation is on.
-- Minimum tags: `<summary>`; `<param>` per parameter; `<returns>` for a non-void result; `<exception cref="...">` per
-  deliberate exception; `<remarks>` for detail. Use `<inheritdoc/>` on overrides and interface implementations that add
-  nothing.
-- Reference code with `<see cref="..."/>`, `<paramref name="..."/>` and `<typeparamref name="..."/>`. Write keywords
-  as `<see langword="null"/>`, `<see langword="true"/>`.
-- Async methods: say what the task produces, and say what the `cancellationToken` does.
-- Start a summary with a verb phrase: "Gets...", "Returns whether...", "Creates...". Properties: "Gets..." or
-  "Gets or sets...".
-
-```csharp
-/// <summary>
-/// Retrieves a customer by identifier.
-/// </summary>
-/// <param name="customerId">The customer identifier; must not be null or white space.</param>
-/// <param name="cancellationToken">A token that cancels the operation.</param>
-/// <returns>The customer, or <see langword="null"/> when none exists.</returns>
-/// <exception cref="ArgumentException"><paramref name="customerId"/> is null or white space.</exception>
-/// <exception cref="OperationCanceledException">The operation was cancelled.</exception>
-public async Task<Customer?> GetCustomerAsync(
-    string customerId,
-    CancellationToken cancellationToken = default)
-```
+Every public and protected type and member is documented, with `<summary>` and `<remarks>` on every type, `<value>` on
+properties, a fixed tag order and fixed wording for cancellation and task results. The full profile, its prohibited
+phrasing and complete examples are in [xml-documentation.md](xml-documentation.md); write the comment in the same change
+as the code.
 
 ## Comments
 
@@ -273,5 +276,6 @@ public async Task<Customer?> GetCustomerAsync(
 - [CA2007: do not directly await a task](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2007)
 - [CA2200: rethrow to preserve stack details](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2200)
 - [XML documentation comments](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/)
+- [Recommended XML tags](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/recommended-tags)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

@@ -59,7 +59,8 @@ public async Task<Order> LoadOrderAsync(int id, CancellationToken cancellationTo
 ## Signature rules
 
 - Suffix `Async` on every task-returning method (not on event handlers or `Main`).
-- `CancellationToken cancellationToken = default` is the **last** parameter; every public async API that can wait takes one.
+- `CancellationToken cancellationToken = default` is the **last** parameter of every async method, public or not; only a
+  method whose signature a framework dictates (an override, an event handler, a framework callback) goes without.
 - Pass the token to every awaited call that accepts one; do not store tokens in fields.
 - Return `Task<T>`/`Task` (never `async void`, never a `Task<Task>`); do not return `null` for a `Task`.
 - Prefer one overload with an optional token over a pair of overloads.

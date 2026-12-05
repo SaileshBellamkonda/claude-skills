@@ -45,8 +45,9 @@ Guidance for writing C# that compiles against the project's real language versio
 - Nullable reference types enabled; check with `is null` or `is not null`; no `!` suppression without a reason comment.
 - Guard public inputs first: `ArgumentNullException.ThrowIfNull`, `ArgumentException.ThrowIfNullOrWhiteSpace`,
   `ArgumentOutOfRangeException.ThrowIfNegative` and friends.
-- Async all the way: `Async` suffix, `CancellationToken cancellationToken = default` as the last parameter and passed
-  downstream, `ConfigureAwait(false)` in library code, no `async void` outside event handlers, no `.Result` or `.Wait()`.
+- Async all the way: `Async` suffix, `CancellationToken cancellationToken = default` as the last parameter of every
+  async method (only framework-dictated signatures are exempt) and passed downstream, `ConfigureAwait(false)` in library
+  code, no `async void` outside event handlers, no `.Result` or `.Wait()`.
 - Declare explicit types instead of `var`; use target-typed `new()` and collection expressions (`[]`) instead.
 - File-scoped namespaces; `using` directives outside the namespace, `System` first.
 - Allman braces and braces on every block, even single statements.
@@ -56,7 +57,9 @@ Guidance for writing C# that compiles against the project's real language versio
 - `using` declarations and `await using`; implement `IDisposable` or `IAsyncDisposable` correctly.
 - Throw specific exception types, never swallow, rethrow with `throw;`, filter with `when`.
 - Prefer source generators over reflection (JSON, logging, Regex, configuration binding): faster and AOT-safe.
-- XML documentation on every public type and member.
+- XML documentation on every public type and member, in the default profile: `<summary>` and `<remarks>` on types,
+  `<value>` on properties, fixed cancellation and task wording; see
+  [style/xml-documentation.md](references/style/xml-documentation.md).
 - Parameterized queries only; never log secrets or personal data.
 - Never generate deprecated or removed APIs, for example `BinaryFormatter`, `WebClient`, `HttpWebRequest`,
   `Thread.Abort`, `SecureString` for new code, `Rfc2898DeriveBytes` constructors, `new X509Certificate2(...)` loaders,
@@ -119,7 +122,8 @@ Guidance for writing C# that compiles against the project's real language versio
 | Indentation, line endings, braces, spacing, wrapping, file header, using placement | [formatting.md](references/style/formatting.md) |
 | Explicit types vs `var`, expression bodies, pattern-matching and null-check preferences, modifier order | [language-preferences.md](references/style/language-preferences.md) |
 | Naming types, members, fields, parameters, async methods, constants, extension classes | [naming.md](references/style/naming.md) |
-| Guard clauses, async and cancellation patterns, disposal, error handling, performance, XML docs | [code-quality.md](references/style/code-quality.md) |
+| Guard clauses, async and cancellation patterns, disposal, error handling, performance, DTOs, swappable implementations | [code-quality.md](references/style/code-quality.md) |
+| Writing or reviewing XML documentation comments: required tags per element, tag order, async and cancellation wording, prohibited phrasing | [xml-documentation.md](references/style/xml-documentation.md) |
 | Unit-test structure, naming, test doubles | [testing.md](references/style/testing.md) |
 | Secrets, input validation, query parameterization, sensitive logging | [security.md](references/style/security.md) |
 
@@ -177,11 +181,17 @@ Razor views, Razor Pages and Razor components are out of scope; use the `razor` 
 
 **1. "Add a method that fetches an order by id" (library, `net10.0`)**
 Expected: an async method on a typed `HttpClient` wrapper; guard first; cancellation threaded; JSON through a
-source-generated context; explicit types; XML docs.
+source-generated context; explicit types; XML docs in the default profile.
 
 ```csharp
 /// <summary>Gets an order by its identifier.</summary>
-/// <remarks>Honors <paramref name="cancellationToken"/> for the HTTP call.</remarks>
+/// <param name="id">The order identifier; must not be <see cref="Guid.Empty"/>.</param>
+/// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
+/// <returns>A <see cref="Task{TResult}"/> that returns the order, or <see langword="null"/> when the response body is the JSON literal "null".</returns>
+/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="id"/> is <see cref="Guid.Empty"/>.</exception>
+/// <remarks>
+/// <para>This method is asynchronous and supports cancellation via the <paramref name="cancellationToken"/> parameter.</para>
+/// </remarks>
 public async Task<Order?> GetOrderAsync(Guid id, CancellationToken cancellationToken = default)
 {
     ArgumentOutOfRangeException.ThrowIfEqual(id, Guid.Empty);

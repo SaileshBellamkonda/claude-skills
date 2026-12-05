@@ -1,6 +1,6 @@
 ---
 name: csharp
-description: Write, review and modernize C# and .NET code, C# 1 through C# 15 and .NET 5 through .NET 11. Covers language features, runtime and BCL APIs, ASP.NET Core, Native AOT and trimming, and an editorconfig-based coding style (naming, formatting, explicit types, async, null-check and documentation conventions). Use when creating or editing .cs files, choosing a language feature or library API, checking which C# or .NET version a feature needs, making code AOT or trim safe, building web APIs with ASP.NET Core, or applying C# naming, formatting and code-quality rules.
+description: Write, review and modernize C# and .NET code, C# 1 through C# 15 and .NET 5 through .NET 11. Covers language features, runtime and BCL APIs, ASP.NET Core, Native AOT and trimming, and an editorconfig-based coding style (naming, formatting, explicit types, async, null-check and documentation conventions). Use when creating or editing .cs files, choosing a language feature or library API, checking which C# or .NET version a feature needs, making code AOT or trim safe, building web APIs with ASP.NET Core, writing replay-safe Durable Task or Durable Functions orchestrations, or applying C# naming, formatting and code-quality rules.
 compatibility: Requires .NET SDK 10.0.100 or later (C# 14, net10.0); the helper script is a dotnet run file-based app. C# 15 and .NET 11 items need .NET SDK 11.0.100 or later and net11.0. This skill never builds, tests, publishes, packs or restores the user's projects; dotnet run compiles only its own helper script.
 metadata:
   min-dotnet-sdk: "10.0.100"
@@ -159,6 +159,7 @@ a project has none and the user asks for one.
 |---|---|
 | Refit REST clients: interface attributes, typed and raw-JSON overloads, keyed registration over `IHttpClientFactory`, pagination | [refit/refit-clients.md](references/libs/refit/refit-clients.md) |
 | Polly v8 resilience pipelines: strategies and their order, `ResiliencePipelineBuilder`, DI registration, telemetry | [polly/resilience-pipelines.md](references/libs/polly/resilience-pipelines.md) |
+| Durable Task SDK, Durable Functions or DTFx orchestrators: replay determinism, no `ConfigureAwait(false)`, idempotent activities, defaults that flip (`TimeProvider`, timed regex, `CancelAsync`), AOT, framework log ids | [durabletask/replay-safe-code.md](references/libs/durabletask/replay-safe-code.md) |
 
 ## Routing: Native AOT and trimming (`references/aot/`)
 

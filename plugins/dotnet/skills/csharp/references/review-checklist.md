@@ -148,6 +148,8 @@ Rules for the reviewer:
 - [ ] Async iterators accept `[EnumeratorCancellation]` and honor it — [language/async-and-iterators.md](language/async-and-iterators.md#async-streams)
 - [ ] Long operations have a timeout (`CancelAfter`, `WaitAsync`, request timeouts) and tests can drive it with
   `TimeProvider`
+- [ ] Orchestrator code (Durable Task, Durable Functions) never uses `ConfigureAwait(false)` and takes time, ids and delays
+  from the context; activities deduplicate on a key built in the orchestrator — [libs/durabletask/replay-safe-code.md](libs/durabletask/replay-safe-code.md#replay-and-determinism)
 
 ## Disposal
 

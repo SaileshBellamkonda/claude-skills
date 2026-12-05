@@ -247,6 +247,7 @@ bool expired = store.IsExpired("a");            // true
 ```
 
 - Use `GetTimestamp`/`GetElapsedTime` for durations (monotonic) instead of subtracting two `DateTime` values; `Stopwatch.GetElapsedTime` is the non-injected equivalent.
+- Durable orchestrator code takes time from `context.CurrentUtcDateTime` and durable timers, not `TimeProvider`: [../libs/durabletask/replay-safe-code.md](../libs/durabletask/replay-safe-code.md#skill-defaults-that-flip-in-orchestrator-code).
 - Date and time type guidance: [numerics-dates.md](numerics-dates.md).
 
 ## CancellationTokenSource
@@ -279,6 +280,7 @@ catch (OperationCanceledException) when (timeout.IsCancellationRequested && !can
 - Take `CancellationToken cancellationToken = default` as the last parameter, pass it to every awaited call; do not create tokens you never observe.
 - Distinguish timeout from caller cancellation with the `when` filter above; do not swallow `OperationCanceledException` otherwise.
 - `Cancel()` runs callbacks inline and rethrows callback exceptions as `AggregateException`; use `CancelAsync` when callbacks may be slow.
+- Durable orchestrator code calls `Cancel()`: `CancelAsync` runs the callbacks on the thread pool, off the orchestrator thread ([../libs/durabletask/replay-safe-code.md](../libs/durabletask/replay-safe-code.md#skill-defaults-that-flip-in-orchestrator-code)).
 - Never pass `CancellationToken.None` onward when a token is available.
 
 ## TaskCompletionSource

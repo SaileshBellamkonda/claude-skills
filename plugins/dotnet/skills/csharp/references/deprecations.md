@@ -183,6 +183,7 @@ remoting, `AppDomain.CreateDomain`, `SecureString` in new code, `Rfc2898DeriveBy
 
 | Item | Status | Since | Replacement |
 |---|---|---|---|
+| In-process Durable Functions (`IDurableOrchestrationContext`, in-process Azure Functions model) | end of support | 2026-11-10 | .NET isolated worker (`TaskOrchestrationContext`): [replay-safe-code.md](libs/durabletask/replay-safe-code.md) |
 | `System.Data.SqlClient` NuGet package | deprecated | announced 2024-08 | `Microsoft.Data.SqlClient` (change the package and the `using` directives) |
 | Swashbuckle in the Web API templates | removed from templates; the package is not obsolete | .NET 9 | `Microsoft.AspNetCore.OpenApi` (`AddOpenApi`, `MapOpenApi`); see [aspnetcore/openapi.md](aspnetcore/openapi.md) |
 | `project.json` in `dotnet restore` | not supported | .NET 10 | SDK-style `.csproj` |
@@ -307,5 +308,6 @@ As of 2026-12-02. Support dates and the TFM table also live in [runtime/versions
 - [Thread.Suspend](https://learn.microsoft.com/en-us/dotnet/api/system.threading.thread.suspend)
 - [System.Data.SqlClient package deprecation announcement](https://techcommunity.microsoft.com/blog/sqlserver/announcement-system-data-sqlclient-package-is-now-deprecated/4227205)
 - [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core)
+- [Migrate .NET apps from the in-process model to the isolated worker model (in-process end of support)](https://learn.microsoft.com/en-us/azure/azure-functions/migrate-dotnet-to-isolated-model)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

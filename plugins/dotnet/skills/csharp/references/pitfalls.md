@@ -37,6 +37,7 @@ Applies to: C# 1–15 / .NET 5–11 / ASP.NET Core 5–11
 
 | Mistake | Fix | Detail |
 |---|---|---|
+| `ConfigureAwait(false)`, `CancelAsync`, `DateTime.UtcNow` or `Guid.NewGuid()` in a Durable Task orchestrator (nondeterminism, deadlocks) | No `ConfigureAwait`; `Cancel()`; `context.CurrentUtcDateTime`; `context.NewGuid()` | [replay-safe code](libs/durabletask/replay-safe-code.md#skill-defaults-that-flip-in-orchestrator-code) |
 | `.Result`, `.Wait()` or `GetAwaiter().GetResult()` on a task | `await`; make the caller async all the way | [sync over async](language/async-and-iterators.md#sync-over-async) |
 | `async void` outside event handlers; an `async` lambda passed as `Action` | Return `Task`; accept `Func<Task>` | [async void](language/async-and-iterators.md#async-void-and-fire-and-forget) |
 | `Task.Run(async () => ...)` as fire-and-forget in a request or host path; the exception is never observed | Await it, or hand work to a `Channel<T>` consumed by a hosted service | [channels](runtime/async-threading-time.md#channels) |

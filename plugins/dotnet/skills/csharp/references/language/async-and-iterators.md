@@ -91,6 +91,7 @@ public interface IOrderStore
 - `.NET 8` `ConfigureAwait(ConfigureAwaitOptions)` adds `SuppressThrowing` and `ForceYielding`.
 - Analyzer CA2007 enforces it; enable per project (libraries on, apps off) via `.editorconfig`.
 - Apply it to the await, not to an inner call that returns before the await: `await Task.Run(...).ConfigureAwait(false)`.
+- Exception: replayed orchestrator code (Durable Task, Durable Functions) never uses `ConfigureAwait(false)`; see [../libs/durabletask/replay-safe-code.md](../libs/durabletask/replay-safe-code.md#awaits-in-an-orchestrator).
 
 ## Cancellation
 

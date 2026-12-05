@@ -109,8 +109,10 @@ bool ok = Patterns.IsoDate().IsMatch(input);
 
 ### Safety and performance
 
-- Set a **match timeout** for any pattern run over untrusted input (`matchTimeoutMilliseconds` or `TimeSpan`); a timeout throws `RegexMatchTimeoutException`.
-- `RegexOptions.NonBacktracking` (`.NET 7`) guarantees linear time in the input size; it does not support backreferences, lookarounds or atomic groups, and has a higher construction cost.
+- `RegexOptions.NonBacktracking` (`.NET 7`) guarantees linear time in the input size; it does not support backreferences, lookarounds or atomic groups (construction throws `NotSupportedException`), and has a higher construction cost.
+- Do not build patterns from untrusted input when you can avoid it: the engine is no security boundary against malicious *patterns* (escape user text with `Regex.Escape`, or offer a restricted syntax). When a product must accept them (user search, tenant rules): cap the pattern length, construct with `NonBacktracking` first, and only when that throws `NotSupportedException` fall back to the backtracking engine with a match timeout. `NonBacktracking` keeps matching linear in the input; a timeout only bounds the damage.
+- Set a **match timeout** for any backtracking pattern run over untrusted input (`matchTimeoutMilliseconds` or `TimeSpan`); a timeout throws `RegexMatchTimeoutException`.
+- Replayed orchestration code uses `NonBacktracking` with `Regex.InfiniteMatchTimeout` instead of a timed regex: see [replay-safe-code.md](../libs/durabletask/replay-safe-code.md).
 - Add `RegexOptions.CultureInvariant` for case-insensitive patterns over protocol text; `RegexOptions.ExplicitCapture` when you do not use unnamed groups.
 - Avoid nested unbounded quantifiers such as `(a+)+`, `(.*)*`; anchor patterns and prefer specific character classes over `.*`.
 - `.NET 11` `RegexOptions.AnyNewLine` makes `^`, `$` and `.` treat `\r\n`, `\n`, `\u0085`, `\u2028`, `\u2029` as line terminators.
@@ -189,11 +191,13 @@ string urlSafe = Base64Url.EncodeToString(bytes);     // .NET 9+, System.Buffers
 | MSBuild property | `InvariantGlobalization` |
 | runtimeconfig | `System.Globalization.Invariant` |
 | Environment variable | `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` (`1` to enable) |
-| Predefined cultures only (`.NET 6`, default `true`) | `System.Globalization.PredefinedCulturesOnly` / `PredefinedCulturesOnly` |
+| Predefined cultures only (`.NET 6`; defaults to `true` in invariant mode, `false` otherwise) | `System.Globalization.PredefinedCulturesOnly` / `PredefinedCulturesOnly` |
 | Use NLS instead of ICU on Windows (`.NET 5`) | `System.Globalization.UseNls` |
 
 - Invariant mode removes culture-specific data: cultures other than invariant cannot be created (unless `PredefinedCulturesOnly=false`), and culture-aware comparison and casing behave invariantly. It also removes the ICU dependency.
 - `.NET 5` and later use **ICU** on Windows 10 May 2019 Update and later, and on Linux and macOS; on Linux, minimal container images (for example Alpine) lack `libicu`: install it, or enable invariant mode. Missing ICU without invariant mode stops the app at startup.
+- With ICU, `CultureInfo.GetCultureInfo("zz")` or `"xx-YY"` succeeds and returns a culture with placeholder data; only a malformed name throws `CultureNotFoundException`. It is no test for an unknown culture: use `CultureInfo.GetCultureInfo(name, predefinedOnly: true)` (`.NET 5`), which throws for a culture the platform does not know.
+- Assemblies whose default-culture resources are embedded in the main assembly set `<NeutralLanguage>en</NeutralLanguage>` (it emits `[assembly: NeutralResourcesLanguage("en")]`): `ResourceManager` then uses the main assembly for that culture instead of searching for a satellite assembly, which speeds the first lookup.
 - Behavior differs across platforms for culture-aware results (ICU version, Windows NLS); never persist culture-aware sort keys or rely on them for equality.
 - Services that only process protocol data should enable invariant mode (smaller images, faster startup) and pass `Ordinal` comparers anyway.
 
@@ -237,5 +241,12 @@ StringComparer numeric = StringComparer.Create(CultureInfo.CurrentCulture, Compa
 - https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries
 - https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/libraries
 - https://learn.microsoft.com/en-us/dotnet/api/system.buffers.text.base64url
+- https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/Globalization/GlobalizationMode.cs
+- https://learn.microsoft.com/en-us/dotnet/api/system.globalization.cultureinfo.getcultureinfo
+- https://learn.microsoft.com/en-us/dotnet/standard/base-types/regular-expression-options
+- https://learn.microsoft.com/en-us/dotnet/standard/base-types/best-practices-regex
+- https://github.com/dotnet/runtime/blob/main/src/libraries/System.Text.RegularExpressions/src/System/Text/RegularExpressions/Symbolic/RegexNodeConverter.cs
+- https://learn.microsoft.com/en-us/dotnet/api/system.resources.neutralresourceslanguageattribute
+- https://learn.microsoft.com/en-us/dotnet/standard/assembly/set-attributes-project-file
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

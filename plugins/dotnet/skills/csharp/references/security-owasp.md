@@ -232,7 +232,7 @@ Risk: untrusted data interpreted as code or commands (SQL, OS, LDAP, script in a
 | File paths | `Path.GetFullPath` then check the result still starts with the allowed root; `Path.GetFileName`; treat `IFormFile.FileName` as untrusted and store under `Path.GetRandomFileName()` |
 | XML | `XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }` |
 | Headers and logs | Never copy raw CR and LF into headers; structured logging keeps user text out of the template |
-| Regex | `[GeneratedRegex]` with `matchTimeoutMilliseconds`, or `RegexOptions.NonBacktracking`, on untrusted input |
+| Regex | `[GeneratedRegex]` with `matchTimeoutMilliseconds`, or `RegexOptions.NonBacktracking`, on untrusted input; avoid untrusted patterns (`Regex.Escape`), and when unavoidable cap their length and try `NonBacktracking` before a timed fallback |
 | Dynamic code | Never compile, evaluate or build expressions from user text |
 | Input validation | `AddValidation()` (minimal APIs, `ASP.NET Core 10`) or `[ApiController]` validation; length limits and allow lists; typed binding |
 

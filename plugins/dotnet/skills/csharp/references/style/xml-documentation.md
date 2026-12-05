@@ -96,6 +96,10 @@ Say "asynchronous methods", not "async methods", throughout. The cancellation se
   `<remarks>` shows how consumers call it.
 - **Static classes:** `<summary>` and `<remarks>` explain the utility and why the class is static (helpers, factory).
 - **Records with positional parameters:** document each positional parameter with a type-level `<param>`.
+- **Partial members:** document one declaration. For a partial method or property the compiler keeps the implementing
+  declaration's comment and silently drops the defining one's, so a generator that writes a `<summary>` on its half
+  replaces the user's. For a partial type every part's comment is concatenated, giving two `<summary>` elements. No
+  warning is reported in either case.
 
 ## Examples
 
@@ -174,6 +178,41 @@ public sealed class PaymentGatewayOptionsValidator(TimeProvider timeProvider)
     : IValidateOptions<PaymentGatewayOptions>
 ```
 
+Extension method (failures propagate; nothing is caught to return a default):
+
+```csharp
+/// <summary>
+/// Provides text helpers for <see cref="Stream"/> instances.
+/// The class is static because the helpers hold no state.
+/// </summary>
+public static class StreamTextExtensions
+{
+    /// <summary>
+    /// Reads the rest of a stream as UTF-8 text, leaving the stream open.
+    /// </summary>
+    /// <param name="stream">The readable stream, read from its current position.</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/> to observe while waiting for the task to complete.</param>
+    /// <returns>A <see cref="Task{TResult}"/> that returns the text read.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="stream"/> is not readable.</exception>
+    /// <remarks>
+    /// <para>
+    /// This method is asynchronous and supports cancellation via the <paramref name="cancellationToken"/> parameter.
+    /// </para>
+    /// <para>
+    /// I/O errors propagate unchanged; the method never returns partial text in place of a failure.
+    /// Call it as <c>string body = await stream.ReadAllTextAsync(cancellationToken);</c>.
+    /// </para>
+    /// </remarks>
+    public static async Task<string> ReadAllTextAsync(this Stream stream, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using StreamReader reader = new(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, bufferSize: -1, leaveOpen: true);
+        return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+    }
+}
+```
+
 Interface member (no `<exception>`):
 
 ```csharp
@@ -199,5 +238,6 @@ Task<Customer?> GetCustomerAsync(string customerId, CancellationToken cancellati
 - [XML documentation comments](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/)
 - [Recommended XML tags for C# documentation comments](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/recommended-tags)
 - [MSBuild properties: GenerateDocumentationFile](https://learn.microsoft.com/en-us/dotnet/core/project-sdk/msbuild-props#generatedocumentationfile)
+- [Partial members (documentation comments)](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/partial-member)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-05.

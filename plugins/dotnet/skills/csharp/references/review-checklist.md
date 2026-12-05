@@ -101,6 +101,7 @@ Rules for the reviewer:
   `DateTime.UtcNow` — [runtime/numerics-dates.md](runtime/numerics-dates.md), [runtime/async-threading-time.md](runtime/async-threading-time.md#timeprovider)
 - [ ] Culture-sensitive parse and format calls pass `CultureInfo.InvariantCulture` when the data is not for display
 - [ ] Configuration and options are validated at startup (`ValidateOnStart`), not at first use — [runtime/hosting-di-configuration.md](runtime/hosting-di-configuration.md#options-validation)
+- [ ] Options classes bound by the configuration generator use `{ get; set; }`, not `required` or `init` — [runtime/hosting-di-configuration.md](runtime/hosting-di-configuration.md#binding-and-source-generation)
 - [ ] Behavior matches the issue or spec, including the failure paths, not only the happy path
 
 ## API design
@@ -230,6 +231,8 @@ Rules for the reviewer:
 - [ ] Correlation flows: trace ids on `Activity`, scopes for request ids, metric tags have low cardinality —
   [runtime/logging-diagnostics-telemetry.md](runtime/logging-diagnostics-telemetry.md#tracing-with-activity), [runtime/logging-diagnostics-telemetry.md](runtime/logging-diagnostics-telemetry.md#metrics-with-meter)
 - [ ] Event ids are stable and unique per message
+- [ ] No log call split or squeezed into an object to stay under six arguments: SYSLIB1023 is not reported and the
+  generator supports more — [diagnostics/platform-syslib-asp-il.md](diagnostics/platform-syslib-asp-il.md)
 
 ## Security
 
@@ -237,7 +240,11 @@ Full mapping to the OWASP Top 10: [security-owasp.md](security-owasp.md).
 
 - [ ] Every endpoint is authenticated and authorized by default (fallback policy); object-level access is checked per
   resource, not only per role — [aspnetcore/security-auth.md](aspnetcore/security-auth.md#authorization-policies), [aspnetcore/security-auth.md](aspnetcore/security-auth.md#resource-based-authorization)
+- [ ] Scope policies split the space-separated `scp` (and `scope`) claim value instead of `RequireClaim("scp", value)`; JWT bearer
+  sets `Audience` or `ValidAudiences` — [aspnetcore/security-auth.md](aspnetcore/security-auth.md#authorization-policies), [aspnetcore/security-auth.md](aspnetcore/security-auth.md#jwt-bearer)
 - [ ] Queries, commands and file paths built from input are parameterized, allow-listed or canonicalized — [style/security.md](style/security.md#parameterized-queries), [style/security.md](style/security.md#input-validation)
+- [ ] Path confinement does not rely on a prefix or `LinkTarget` check alone where others can write the tree; untrusted
+  regex patterns are avoided (`Regex.Escape`) or length-capped and tried with `NonBacktracking` before a timed fallback — [runtime/io-files-compression.md](runtime/io-files-compression.md#paths), [runtime/text-strings-regex-globalization.md](runtime/text-strings-regex-globalization.md#safety-and-performance)
 - [ ] Secrets come from user secrets, environment or a vault, never from source or committed settings — [style/security.md](style/security.md#secrets), [runtime/hosting-di-configuration.md](runtime/hosting-di-configuration.md#secrets)
 - [ ] Cryptography uses current algorithms and APIs: `RandomNumberGenerator`, AES-GCM, `Rfc2898DeriveBytes.Pbkdf2`,
   `CryptographicOperations.FixedTimeEquals`; no MD5, SHA-1 or custom schemes for security — [runtime/security-cryptography.md](runtime/security-cryptography.md)
@@ -260,6 +267,10 @@ Full mapping to the OWASP Top 10: [security-owasp.md](security-owasp.md).
   shapes — [aspnetcore/testing.md](aspnetcore/testing.md), [testing-recipes.md](testing-recipes.md#d-aspnet-core-integration-test)
 - [ ] Async tests pass `TestContext.Current.CancellationToken` (xUnit v3) — [style/testing.md](style/testing.md#async-tests-and-cancellation)
 - [ ] Slow or Docker-backed tests carry a trait so the default run stays fast — [testing-recipes.md](testing-recipes.md#e-testcontainers-for-a-real-database)
+- [ ] A missing container engine skips from inside the test (not from a fixture's `InitializeAsync`); a container that
+  fails to start on a present engine fails — [testing-recipes.md](testing-recipes.md#e-testcontainers-for-a-real-database)
+- [ ] Waits use a signal with `WaitAsync` when the code can raise one, a deadline-bounded poll only for external state —
+  [style/testing.md](style/testing.md#determinism)
 
 ## AOT and trim readiness
 
@@ -288,6 +299,7 @@ Applies when the project sets `PublishAot`, `PublishTrimmed` or `IsAotCompatible
 - [ ] Every public type and member has XML documentation in the default profile: `<summary>` and `<remarks>` on types, `<value>` on properties, `<exception>` on implementations, the fixed cancellation and task wording, canonical tag order — [style/xml-documentation.md](style/xml-documentation.md)
 - [ ] Comments explain why, not what — [style/code-quality.md](style/code-quality.md#comments)
 - [ ] New or changed endpoints carry OpenAPI metadata (summary, responses, auth) — [aspnetcore/openapi.md](aspnetcore/openapi.md#endpoint-metadata)
+- [ ] Every status a `TypedResults.Problem(...)` can return is declared with `.ProducesProblem(status)` — [aspnetcore/minimal-apis.md](aspnetcore/minimal-apis.md#results-and-typedresults)
 - [ ] Behavior changes, new settings and migrations are noted where users will look (README, changelog, release notes)
 
 ## Sources

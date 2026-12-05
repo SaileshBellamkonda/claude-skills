@@ -313,6 +313,18 @@ A source generator is a compiler component that reads the compilation (syntax, s
 - Prefer built-in generators over reflection and `Expression.Compile`: `[GeneratedRegex]`, `[LoggerMessage]`, `System.Text.Json` source generation (`JsonSerializerContext`), `[LibraryImport]` and the
   configuration-binding generator. They start faster and are Native AOT and trimming safe (see the AOT references).
 - Report problems with a `DiagnosticDescriptor` and a stable ID; unit-test generators with `CSharpGeneratorDriver`.
+- Hint names passed to `AddSource` must be unique per generator and are compared case-insensitively: `Order.g.cs` and
+  `order.g.cs` collide, `AddSource` throws `ArgumentException`, and the generator fails with CS8785. Derive hint names
+  from the fully qualified type name plus arity or another disambiguator.
+- Mark each generated member: methods, properties and constructors get `[GeneratedCode("Tool", "version")]`,
+  `[DebuggerNonUserCode]` and `[ExcludeFromCodeCoverage]`; events get `[GeneratedCode]` and `[ExcludeFromCodeCoverage]`,
+  with `[DebuggerNonUserCode]` on their `add`/`remove` accessors; fields get `[GeneratedCode]` only. The other targets
+  are not allowed (CS0592). A type the generator owns outright can carry them too, but never the generated half of a
+  type the user also declares `partial`: attributes on any part apply to the whole type, so they would hide the user's
+  own code from coverage and the debugger, and a user who already applied one gets CS0579 (duplicate attribute).
+- A generator compiled against a newer Roslyn than the consuming compiler is not loaded (warning CS9057), and every
+  partial member it would implement then fails with CS8795 (method), CS9248 (property) or CS9275 (constructor, event). Fix the first warning, not
+  the errors; reference the `Microsoft.CodeAnalysis.CSharp` version of the oldest SDK the generator supports.
 
 ## Partial members for generators
 
@@ -376,5 +388,10 @@ public partial class Person
 - https://learn.microsoft.com/en-us/dotnet/csharp/roslyn-sdk/
 - https://github.com/dotnet/roslyn/blob/main/docs/features/interceptors.md
 - https://github.com/dotnet/roslyn/blob/main/docs/features/incremental-generators.cookbook.md
+- https://github.com/dotnet/roslyn/blob/main/src/Compilers/Core/Portable/SourceGeneration/AdditionalSourcesCollection.cs
+- https://github.com/dotnet/roslyn/blob/main/src/Compilers/CSharp/Portable/CSharpResources.resx
+- https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/CodeDom/Compiler/GeneratedCodeAttribute.cs
+- https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/Diagnostics/DebuggerNonUserCodeAttribute.cs
+- https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/ExcludeFromCodeCoverageAttribute.cs
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

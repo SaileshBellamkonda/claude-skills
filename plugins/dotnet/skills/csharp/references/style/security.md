@@ -115,8 +115,12 @@ command.CommandText = $"SELECT id, name FROM customers WHERE id = '{customerId}'
 - Outbound requests built from user input need an allow-list of hosts and schemes (server-side request forgery).
 - Uploads: limit size, check content as well as extension, and store under a generated name outside the web root.
 - Regular expressions on untrusted input need a match timeout or `RegexOptions.NonBacktracking`; with
-  `[GeneratedRegex]` pass `matchTimeoutMilliseconds`.
+  `[GeneratedRegex]` pass `matchTimeoutMilliseconds`. Untrusted *patterns* are a different case: avoid them
+  (`Regex.Escape`); when unavoidable, see [text-strings-regex-globalization.md](../runtime/text-strings-regex-globalization.md#safety-and-performance).
 - Limit request body size, collection sizes and JSON depth (`JsonSerializerOptions.MaxDepth`).
+- Templates from users, tenants or configuration (composite formats, message templates, a custom template parser):
+  cap the template length and clamp alignment widths. `string.Format` accepts widths up to a million per placeholder, so
+  a 1 KB template of `{0,999999}` holes renders to about 100 million characters.
 
 ## Authentication and authorization
 
@@ -196,5 +200,6 @@ bool match = CryptographicOperations.FixedTimeEquals(computedMac, receivedMac); 
 - [Cryptography model in .NET](https://learn.microsoft.com/en-us/dotnet/standard/security/cryptography-model)
 - [CA2100: review SQL queries for security vulnerabilities](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2100)
 - [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/)
+- [StringBuilder.AppendFormat source (alignment width limit)](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/Text/StringBuilder.cs)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

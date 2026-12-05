@@ -78,6 +78,9 @@ Check the effective version first: [../language/versions.md](../language/version
 | CS9352 | Runtime lacks extended layout types | Target .NET 10 and later | [versions](../language/versions.md) |
 | CS9328 | Method uses a feature runtime async does not support | Opt the method out with `RuntimeAsyncMethodGenerationAttribute(false)` | [runtime async](../language/async-and-iterators.md#runtime-async-in-net-11) |
 | CS9041 | Referenced library needs a compiler feature this compiler lacks | Update the SDK | [versions](../language/versions.md) |
+| CS9057 | Analyzer or generator assembly references a newer compiler than the running one and is not loaded | Update the SDK, or build the generator against an older `Microsoft.CodeAnalysis.CSharp` | [source generators](../language/attributes-and-compiler-features.md#source-generators) |
+| CS8785 | A generator threw (for example a duplicate hint name, compared case-insensitively) and contributes nothing | Fix the exception in the message; errors that follow are consequences | [source generators](../language/attributes-and-compiler-features.md#source-generators) |
+| CS8795, CS9248, CS9275 | Partial method with accessibility modifiers, partial property, or other partial member (constructor, event) has no implementation part | When it follows CS9057 or CS8785 the generator did not run: fix that warning first | [partial members](../language/attributes-and-compiler-features.md#partial-members-for-generators) |
 | CS9269 | `UnscopedRefAttribute` only valid in C# 11+ or net7.0+ | Target C# 11 and net7.0 or later | [ref fields](../language/memory-ref-and-unsafe.md#ref-fields-scoped-and-unscopedref) |
 
 ## Nullable reference types
@@ -312,6 +315,7 @@ Table of version-by-version breaks: [../deprecations.md](../deprecations.md#c-la
 - [Compiler Warning (level 4) CS1591](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/cs1591)
 - [Compiler Warning (level 1) CS4014](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/cs4014)
 - [Compiler Error CS8352](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/cs8352)
+- [Roslyn C# compiler messages source (CS8785, CS8795, CS9057, CS9248, CS9275)](https://github.com/dotnet/roslyn/blob/main/src/Compilers/CSharp/Portable/CSharpResources.resx)
 - [C# compiler options: errors and warnings](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-options/errors-warnings)
 - [C# compiler breaking changes since C# 13](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/breaking-changes/compiler%20breaking%20changes%20-%20dotnet%2010)
 - [C# compiler breaking changes since C# 14](https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/breaking-changes/compiler%20breaking%20changes%20-%20dotnet%2011)

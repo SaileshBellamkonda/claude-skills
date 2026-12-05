@@ -38,7 +38,8 @@ public static string ResolveUnder(string root, string relative)
 }
 ```
 
-- Use `OrdinalIgnoreCase` for the prefix test on case-insensitive file systems (Windows, default macOS); symlinks can still escape, so check `FileSystemInfo.LinkTarget` when links are possible.
+- Use `OrdinalIgnoreCase` for the prefix test on case-insensitive file systems (Windows, default macOS).
+- The prefix test is lexical: it does not stop a symbolic link or junction under the root from pointing outside it. Checking `FileSystemInfo.LinkTarget` (or `ResolveLinkTarget`) narrows that, but no path check is sufficient: a link can be swapped in between the check and the open, and a hard link to an outside file is an ordinary directory entry (`LinkTarget` is `null`). When the tree is writable by someone else, confine by OS means (a dedicated account, a container or read-only mount that holds only the root) instead of by path inspection.
 - Use `Path.DirectorySeparatorChar`, `Path.Combine`/`Path.Join` and `Path.GetRelativePath`; never concatenate with `"\\"` or `"/"`.
 - `AppContext.BaseDirectory` is the app folder; `Environment.CurrentDirectory` is caller-dependent. `Environment.GetFolderPath(...)` for special folders.
 - Span overloads (`Path.GetFileName(ReadOnlySpan<char>)`, `Path.Join(ReadOnlySpan<char>, ...)`) avoid allocations.
@@ -331,5 +332,6 @@ finally
 - https://learn.microsoft.com/en-us/dotnet/standard/io/
 - https://learn.microsoft.com/en-us/dotnet/standard/io/pipelines
 - https://learn.microsoft.com/en-us/dotnet/standard/io/compression
+- https://learn.microsoft.com/en-us/dotnet/api/system.io.filesysteminfo.linktarget
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

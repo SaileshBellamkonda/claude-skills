@@ -53,6 +53,10 @@ public void Process(Customer customer, string orderId, int quantity)
   `private readonly IOrderRepository _repository = repository ?? throw new ArgumentNullException(nameof(repository));`
 - An iterator or `async` iterator runs its guards lazily, on the first `MoveNext`. Validate in a public wrapper
   method and return a private iterator, or use a local function.
+- Guards fail fast on the first bad argument; validating a whole input (a configuration section, a request body, a
+  definition file) is different: check every rule, collect every problem, and fail once with all of them, so the
+  caller fixes the input in one round. Built-in shapes: `ValidateOptionsResultBuilder`, `ValidationProblem` with an
+  error dictionary, `Validator.TryValidateObject(..., validateAllProperties: true)`.
 
 ## Async and cancellation
 
@@ -277,5 +281,7 @@ as the code.
 - [CA2200: rethrow to preserve stack details](https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2200)
 - [XML documentation comments](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/)
 - [Recommended XML tags](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/xmldoc/recommended-tags)
+- [ValidateOptionsResultBuilder](https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.options.validateoptionsresultbuilder)
+- [Validator.TryValidateObject](https://learn.microsoft.com/en-us/dotnet/api/system.componentmodel.dataannotations.validator.tryvalidateobject)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

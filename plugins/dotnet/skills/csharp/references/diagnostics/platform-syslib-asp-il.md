@@ -93,9 +93,9 @@ public static partial class Log
 | SYSLIB1017 | No `LogLevel` in the attribute or parameters | Supply `Level` or a `LogLevel` parameter |
 | SYSLIB1018 | Logger parameter used as a template placeholder | Remove the placeholder |
 | SYSLIB1019, SYSLIB1020 | No `ILogger` field, or several | Keep exactly one field |
-| SYSLIB1021 | Placeholders differ only by case | Use one casing |
+| SYSLIB1021 | Defined but not reported by current generators. A placeholder matches its parameter case-insensitively (`{OrderID}` binds `orderId`), but two placeholders differing only by case (`{OrderId}`, `{orderid}`) produce generated code that fails with CS0103 | Use one spelling per placeholder |
 | SYSLIB1022 | Malformed format string (dangling braces) | Balance and escape braces |
-| SYSLIB1023 | More than six arguments | Group values into an object, or log less |
+| SYSLIB1023 | Defined but not reported by current generators: more than six arguments is supported (the generator stops using `LoggerMessage.Define` past six) | Nothing to fix; do not split a log call to stay under six |
 | SYSLIB1024 | `out` parameter on a logging method | Remove the modifier |
 | SYSLIB1025 | Same event name used twice in a class | Make event names unique |
 | SYSLIB1026 | C# language version not supported by the generator | Raise `LangVersion` per the project's policy, or raise the TFM |
@@ -275,6 +275,8 @@ NuGet Audit settings (MSBuild properties and items):
 
 - [Obsolete features in .NET 5+ (SYSLIB and EXTOBS obsoletions)](https://learn.microsoft.com/en-us/dotnet/fundamentals/syslib-diagnostics/obsoletions-overview)
 - [Analyzer diagnostics in .NET 6+ (SYSLIB1xxx source generators)](https://learn.microsoft.com/en-us/dotnet/fundamentals/syslib-diagnostics/source-generator-overview)
+- [Logging generator diagnostic descriptors source (SYSLIB1001-SYSLIB1029)](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Logging.Abstractions/gen/DiagnosticDescriptors.cs)
+- [Logging generator parser source (diagnostics actually reported)](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Logging.Abstractions/gen/LoggerMessageGenerator.Parser.cs)
 - [Diagnostic code analysis in ASP.NET Core apps](https://learn.microsoft.com/en-us/aspnet/core/diagnostics/code-analysis)
 - [ASPDEPR diagnostics overview](https://learn.microsoft.com/en-us/aspnet/core/diagnostics/aspdepr-ids)
 - [Fixing trim warnings](https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/fixing-warnings)

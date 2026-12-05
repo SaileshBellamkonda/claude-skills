@@ -84,6 +84,7 @@ Applies to: C# 1–15 / .NET 5–11 / ASP.NET Core 5–11
 | `$"{(ok ? a : b)}"` without parentheses; JSON inside a single-`$` raw literal | Parenthesize; use `$$"""` or serialize | [literal pitfalls](language/strings-and-literals.md#pitfalls) |
 | `Uri.EscapeUriString` (SYSLIB0013) or URLs built by concatenation | `Uri.EscapeDataString`, `UriBuilder` | [Uri pitfalls](runtime/networking-http.md#uri-pitfalls) |
 | `new Regex(...)` per call, or user-supplied patterns without a timeout | `[GeneratedRegex]`; match timeout or non-backtracking mode | [Regex](runtime/text-strings-regex-globalization.md#regex) |
+| A user-supplied pattern run on the backtracking engine with only a timeout | Avoid untrusted patterns (`Regex.Escape`); when unavoidable, cap the length and construct with `NonBacktracking` first; fall back to backtracking plus timeout only on `NotSupportedException` | [regex safety](runtime/text-strings-regex-globalization.md#safety-and-performance) |
 
 ## Dates and time
 
@@ -117,6 +118,7 @@ Applies to: C# 1–15 / .NET 5–11 / ASP.NET Core 5–11
 | Throwing `Exception` or `SystemException` (CA2201); wrong parameter name (CA2208) | A specific type; `ArgumentNullException.ThrowIfNull(arg)` | [guard clauses](language/nullability.md#guard-clauses) |
 | A `finally` block that can throw, replacing the in-flight exception | Keep cleanup code non-throwing | [pitfalls](language/statements-and-exceptions.md#pitfalls) |
 | Argument validation inside `async` or iterator methods fires late | Validate in a non-async wrapper that calls a private async method | [async pitfalls](language/async-and-iterators.md#pitfalls) |
+| `Assert.Skip` in an xUnit v3 fixture's `InitializeAsync` (reported as a fixture failure, every test fails) | Record the reason in the fixture; skip from a member the test calls | [Testcontainers recipe](testing-recipes.md#e-testcontainers-for-a-real-database) |
 
 ## DI and hosting
 
@@ -128,12 +130,15 @@ Applies to: C# 1–15 / .NET 5–11 / ASP.NET Core 5–11
 | `IServiceProvider` injected as a service locator | Constructor injection | [DI pitfalls](runtime/hosting-di-configuration.md#di-pitfalls) |
 | An unhandled exception in `ExecuteAsync` stops the host; from .NET 11 `RunAsync` and `StopAsync` throw when it fails | Catch, log and retry inside the loop | [hosted services](runtime/hosting-di-configuration.md#hosted-services) |
 | `IOptions<T>` for values that must reload; no `ValidateOnStart()` | `IOptionsMonitor<T>` or `IOptionsSnapshot<T>`; validate at startup | [options](runtime/hosting-di-configuration.md#options-validation) |
+| `required` or `init` members on an options class bound by the configuration generator (CS9035 in generated code, or the value silently unbound) | `{ get; set; }` properties on options classes | [binding generator](runtime/hosting-di-configuration.md#binding-and-source-generation) |
 | A `Startup` class or `WebHost.CreateDefaultBuilder` in a new app (ASPDEPR004, ASPDEPR008) | `WebApplication.CreateBuilder` | [deprecations](deprecations.md#aspnet-core) |
 
 ## HttpClient and networking
 
 | Mistake | Fix | Detail |
 |---|---|---|
+| Assuming the resilience handler's 30 s / 10 s timeouts bound a slow body download | They end at the headers; bound the body with `HttpClient.Timeout` (buffered) or a token with `CancelAfter` (streamed) | [resilience](runtime/networking-http.md#http-resilience) |
+| Expecting `MaxDelay` to cap a server's `Retry-After` (a 120 s header waits until the total timeout fails the call) | Clamp it in your own `options.Retry.DelayGenerator` below the total budget | [resilience](runtime/networking-http.md#http-resilience) |
 | `new HttpClient()` per request (socket exhaustion) | `IHttpClientFactory` typed client, or one shared instance with `PooledConnectionLifetime` | [lifetime](runtime/networking-http.md#httpclient-lifetime) |
 | Relying on the default timeout and no token | Pass the token; set `Timeout`; add a resilience handler | [timeouts](runtime/networking-http.md#timeouts-and-cancellation) |
 | Buffering large bodies; unchecked status codes | `HttpCompletionOption.ResponseHeadersRead`; `EnsureSuccessStatusCode`; dispose the response | [sending requests](runtime/networking-http.md#sending-requests-correctly) |
@@ -160,6 +165,7 @@ Applies to: C# 1–15 / .NET 5–11 / ASP.NET Core 5–11
 | Middleware in the wrong order (auth before routing, CORS after auth) | Follow the documented order | [middleware order](aspnetcore/hosting-middleware-routing.md#middleware-order) |
 | EF entities returned from endpoints or actions | Map to DTOs | [minimal API pitfalls](aspnetcore/minimal-apis.md#pitfalls) |
 | A handler returning plain `Task` sends an empty 200 | Return `TypedResults` | [results](aspnetcore/minimal-apis.md#results-and-typedresults) |
+| `TypedResults.Problem(statusCode: 501)` expected to document a 501 response | `.ProducesProblem(501)`; `ProblemHttpResult` adds no response metadata | [results](aspnetcore/minimal-apis.md#results-and-typedresults) |
 | `HttpContext` captured by background work | Copy the needed values | [HttpContext rules](aspnetcore/hosting-middleware-routing.md#httpcontext-rules) |
 | Reading `Request.Body` twice, or synchronous request I/O | `EnableBuffering()`; async reads | [avoid synchronous IO](aspnetcore/performance-caching-rate-limiting.md#avoid-synchronous-io) |
 | Exception text in 5xx `ProblemDetails` | Trace id in the response, detail in logs | [problem details](aspnetcore/errors-problem-details-health.md#problem-details) |
@@ -200,7 +206,9 @@ Applies to: C# 1–15 / .NET 5–11 / ASP.NET Core 5–11
 | `BinaryFormatter`, `NetDataContractSerializer` or open type names on untrusted data | `System.Text.Json` with concrete DTOs | [deprecations](deprecations.md#serialization-and-remoting) |
 | `Redirect(returnUrl)` with user input | `LocalRedirect`, `Url.IsLocalUrl` | [security-auth](aspnetcore/security-auth.md#pipeline-basics) |
 | `Path.Combine(root, userInput)` (an absolute second argument wins) | `Path.GetFullPath`, then verify the prefix | [paths](runtime/io-files-compression.md#paths) |
+| A `LinkTarget` check treated as proof a path stays under the root | It misses hard links and check-then-open swaps; confine by OS means when others can write the tree | [paths](runtime/io-files-compression.md#paths) |
 | Token validation relaxed (CA5404) or a policy that passes on a missing claim | Validate issuer, audience, lifetime, signature | [JWT bearer](aspnetcore/security-auth.md#jwt-bearer) |
+| `RequireClaim("scp", "orders.write")` against Entra's space-separated `scp` claim (never matches a multi-scope token) | `RequireAssertion` that splits the claim value (`scope` too) | [authorization policies](aspnetcore/security-auth.md#authorization-policies) |
 | XML with DTD processing enabled (CA3075) | Prohibit DTDs; never resolve external entities | [OWASP review](security-owasp.md) |
 
 ## Language gotchas

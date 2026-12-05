@@ -83,6 +83,11 @@ If you gate coverage:
   with a unique absolute path so runs never overwrite each other.
 - Merge and check them with a tool or script against minimums committed to the repository; consider a ratchet that only
   raises the minimums.
+- **Declare per package which test legs feed it**, plus an ignored list (hosts, samples, generated code). A package that is neither
+  listed nor ignored is an error, so a new project cannot slip past the gate unmeasured.
+- **Merge per file and line, keeping the highest hit count** across the reports. Branch coverage cannot be unioned: Cobertura records how many of
+  a line's branches were taken, not which, so keep the highest single report's branch figure as a conservative value.
+- **The ratchet reads the base branch's committed thresholds**, not the PR's own file, so a PR that lowers a minimum fails on that PR.
 - Make packing depend on the gate.
 
 ## Layout and naming
@@ -169,6 +174,10 @@ xUnit.net v3 filter options on MTP (each has a `--filter-not-*` twin that exclud
 | `--filter-trait "Category=Docker"` (for example) | Tests with that trait |
 | `--filter-not-trait "Category=Docker"` | Everything else: the tests that need no external resources |
 | `--filter-class "*Rules*"`, `--filter-method`, `--filter-namespace` | By class, method or namespace name |
+
+Verified with xUnit.net 4.0.1 on MTP v2: repeated `--filter-trait` values are **OR**, even across trait names (`Category=A` and `Leg=X`
+select tests that carry either); each `--filter-not-trait` value excludes on its own; a mix runs the included tests minus the excluded ones.
+`*` is a wildcard at the start or end of a trait name or value (`--filter-not-trait "Category=*"` keeps only tests with no `Category`).
 
 ```text
 dotnet test --project <csproj> --filter-not-trait "Category=Docker"

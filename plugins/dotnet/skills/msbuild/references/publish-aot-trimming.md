@@ -113,7 +113,8 @@ dotnet run --file <skill-dir>/scripts/dotnet-gate.cs -- run -- dotnet publish <p
 ```
 
 Run it through the gate; it needs the platform prerequisites (clang and the zlib development headers on Linux, the C++ workload on
-Windows, the Command Line Tools on macOS). Add `-p:TrimmerSingleWarn=false` to list every package warning instead of one per assembly.
+Windows, the Command Line Tools on macOS). In CI, check them in a step before the publish and fail naming what is missing, rather than
+reading a linker error at the end of a long publish. Add `-p:TrimmerSingleWarn=false` to list every package warning instead of one per assembly.
 Suppress a trim or AOT warning in code with `UnconditionalSuppressMessage` (it survives compilation); `#pragma warning disable` and
 `SuppressMessage` are invisible to the trimmer.
 
@@ -148,6 +149,19 @@ verdict.
 - Reference **exactly** the projects that must be AOT-safe; assert the set in an architecture test so a new reference is a deliberate edit.
 - CI: `dotnet publish <host> -c Release -f <tfm> -r <rid> -o artifacts/aot-smoke`, run the binary, and diff its output with a committed
   expected-output file (ignore line-ending differences). The same program built with `PublishAot` `false` must print the same lines.
+- Give each failure class its own exit code, so the CI log says which one happened without reading output: a check failed, the run hit
+  its own deadline, the binary was meant to be native but `RuntimeFeature.IsDynamicCodeSupported` is `true` (a JIT build ran; Native AOT
+  does not support dynamic code).
+- Triage an expected-output diff by comparing the two runs:
+
+  | Diff | Meaning |
+  |---|---|
+  | Both outputs differ from the file but match each other | The expected-output file is stale; update it |
+  | Only the native output differs | An AOT or trimming finding |
+  | Only the managed output differs | A managed bug |
+
+- On failure, list the `IL2xxx` and `IL3xxx` warnings from the publish log in the job summary (`$GITHUB_STEP_SUMMARY` on GitHub Actions),
+  and always upload the publish log and both outputs.
 - Use `ConfigurationBinder` and options validation **source generators** and `JsonSerializerContext` instead of reflection in the code
   under test; the smoke host fails on the reflective paths that remain.
 
@@ -158,17 +172,22 @@ The SDK adds the ILCompiler runtime pack as an *implicit* package reference. A `
 references are processed:
 
 ```xml
-<!-- WHY: the pack version the SDK bundles carries a NuGet advisory; a PackageVersion item cannot override an implicit reference. -->
-<Target Name="PinIlCompilerPack" BeforeTargets="ProcessFrameworkReferences">
+<!--
+	WHY: the pack version the SDK bundles carries a NuGet advisory; a PackageVersion item cannot override an implicit reference. The pin
+	applies only while the bundled pack is older, so a later SDK's newer pack is never rolled back.
+-->
+<Target Name="PinIlCompilerPack" BeforeTargets="ProcessFrameworkReferences" Condition=" '$(NuGet_ILCompilerPack_Version)' != '' ">
 	<ItemGroup>
-		<KnownILCompilerPack Condition=" '%(KnownILCompilerPack.TargetFramework)' == '$(TargetFramework)' ">
+		<KnownILCompilerPack Condition=" '%(KnownILCompilerPack.TargetFramework)' == '$(TargetFramework)' And $([MSBuild]::VersionLessThan('%(KnownILCompilerPack.ILCompilerPackVersion)', '$(NuGet_ILCompilerPack_Version)')) ">
 			<ILCompilerPackVersion>$(NuGet_ILCompilerPack_Version)</ILCompilerPackVersion>
 		</KnownILCompilerPack>
 	</ItemGroup>
 </Target>
 ```
 
-Keep the version in a property in `Directory.Packages.props` so one edit updates it, and add an audit note for why it is pinned. The hook
+Keep the version in a property in `Directory.Packages.props` so one edit updates it, and add an audit note for why it is pinned. An
+unconditional pin also replaces the newer pack that a later SDK bundles, silently rolling it back; the version comparison above makes the
+pin retire itself (verified on SDK 11.0.100 against its bundled 10.0.15 pack: a 10.0.16 pin applied, a 10.0.14 pin did not). The hook
 is anchored on a private SDK target: re-check it after an SDK update.
 
 ## Feature switches
@@ -285,5 +304,8 @@ Related failures: [pitfalls.md](pitfalls.md); the gate: [build-gate.md](build-ga
 - https://learn.microsoft.com/en-us/dotnet/core/rid-catalog
 - https://learn.microsoft.com/en-us/dotnet/core/containers/publish-configuration
 - https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/
+- https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.runtimefeature.isdynamiccodesupported
+- https://learn.microsoft.com/en-us/dotnet/core/runtime-config/compilation
+- https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
 
 Verified against .NET SDK 10.0.401 (MSBuild) on 2026-12-02.

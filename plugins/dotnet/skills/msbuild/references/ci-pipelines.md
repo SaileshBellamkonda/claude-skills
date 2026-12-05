@@ -102,16 +102,33 @@ build (Release, ContinuousIntegrationBuild=true) ──► archive bin/ and obj/
 - **Extract at the same workspace path, on the same commit.** The archive holds build output only, so a test job checks out the commit (props files,
   solution filter, fixtures) and extracts at the workspace root. Test projects that bake absolute paths into assembly metadata break on another path.
 - **Restore before each `--no-build` test** (`dotnet restore <project>`, which builds nothing): a fresh runner's package cache is empty, and `--no-build`
-  implies `--no-restore`, so nothing else fills it.
+  implies `--no-restore`, so nothing else fills it. The symptom in MTP mode is `No test projects were found.` with exit code 1 (verified on SDK
+  10.0.404 and 11.0.100 with an empty package folder); the restore fixes it.
 - **Prefer one project (and one test category) per step**, so a failure names what failed; let the
   next step start after a failure (`if: ${{ !cancelled() }}`) so every project reports while the job stays red.
+- **Pair every catch-all leg's exclusions with dedicated legs.** Each `--filter-not-trait` value of the catch-all leg must be selected by some
+  `--filter-trait` leg, or those tests never run anywhere; check the pairing with a test that reads the workflow file. Every class in a multi-leg
+  tier carries exactly one leg trait: repeated `--filter-trait` values are OR ([test-projects.md](test-projects.md#tiers-and-filters)), so a class
+  with two runs in both legs, and a class with none can fall through every leg.
 - **A job that needs a container engine runs `docker info` first** and fails when none answers: container-backed tests skip without an engine, and a
   skip shows green.
+- **Never select a vendor-gated tier in CI** (tests that skip without a licence, a vendor SDK or hardware the runner lacks): every test skips and the
+  job shows green. Run it where the dependency exists, or leave it out of the CI filter and say so.
+- **Pre-pull optional images in their own step** and, when a pull fails, write which image and why to the job summary (append Markdown to the file
+  named by `$GITHUB_STEP_SUMMARY`), so a skip that follows is explained on the run page.
 - **No `continue-on-error` and no `|| true` on a build, test, publish or pack command.** Both turn a failure into a pass (`continue-on-error` on a step
-  lets the job pass; on a job it lets the run pass).
+  lets the job pass; on a job it lets the run pass). `|| true` belongs only on a diagnostics-only command (listing processes, dumping a log) that is
+  followed by an explicit failure check.
 - **Give every job an explicit `timeout-minutes`.** The GitHub Actions default is 360 minutes, so a hung test host or container holds a runner for
-  six hours; size the limit from measured runs.
-- **Pack last**, in a job that needs every test job (and any coverage gate), so packages exist only from a green run.
+  six hours; size the limit at about twice a measured run, plus image pull time.
+- **Pack last**, in a job that needs every test job (and any coverage gate), so packages exist only from a green run. Check each package's file list
+  against a manifest committed to the repository, so a lost or extra file fails the build instead of reaching consumers.
+- **Run a cheap format and encoding check first** (`dotnet format whitespace --folder --verify-no-changes` needs no restore; add
+  line-ending and BOM checks), before the build fans out.
+- **Self-test the CI gate scripts in the build job** (coverage merge, leg pairing, manifest check) against known-good and known-bad inputs; a gate
+  script that passes on everything shows green.
+- **A change to a project the CI filter excludes is not tested by CI.** Build and test it locally and say so in the PR
+  ([solutions](solutions-slnx-slnf.md#solution-filters-slnf)).
 
 ## NuGet caching
 
@@ -317,6 +334,7 @@ Background and settings: [nuget-configuration.md](nuget-configuration.md#nuget-a
 - https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-net
 - https://docs.github.com/en/actions/reference/workflows-and-actions/variables
 - https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+- https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands
 - https://github.com/actions/setup-dotnet
 - https://github.com/actions/cache/blob/main/examples.md
 - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/use-dotnet-v2

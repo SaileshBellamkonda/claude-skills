@@ -90,7 +90,8 @@ Packages released together must move together. Put one property per family in a 
 ## Transitive pinning
 
 `CentralPackageTransitivePinningEnabled` promotes a `PackageVersion` entry to a top-level dependency when the package appears **transitively**, so
-a security fix needs only a pin, not a direct reference.
+a security fix needs only a pin, not a direct reference. One entry therefore pins that package in every project under the
+`Directory.Packages.props` whose graph pulls it in, not only in the project that needed the fix.
 
 ```xml
 <ItemGroup Label="Transitive">

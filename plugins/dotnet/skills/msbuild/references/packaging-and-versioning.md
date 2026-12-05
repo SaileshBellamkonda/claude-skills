@@ -282,6 +282,10 @@ dependency:
 | `TargetsForTfmSpecificContentInPackage` and `TfmSpecificPackageFile` | Adds the built assembly at a chosen `PackagePath` |
 | `EnforceExtendedAnalyzerRules` | Flags banned APIs in analyzer code (RS1035 and related) |
 
+A `PackageReference` with `PrivateAssets="all"` is left out of the packed nuspec's dependencies (verified on SDK 11.0.100), so the Roslyn
+reference above never reaches consumers. The same holds in an ordinary library: mark a reference `all` only when the packed code does not
+need it at run time, or consumers restore without it and fail when the code loads.
+
 Inside the repository the generator is consumed as a project reference that is analyzer-only:
 
 ```xml
@@ -397,6 +401,7 @@ Related failures: [pitfalls.md](pitfalls.md); retired metadata: [deprecations.md
 ## Sources
 
 - https://learn.microsoft.com/en-us/nuget/reference/msbuild-targets
+- https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files
 - https://learn.microsoft.com/en-us/dotnet/core/project-sdk/msbuild-props
 - https://learn.microsoft.com/en-us/dotnet/fundamentals/apicompat/package-validation/overview
 - https://learn.microsoft.com/en-us/nuget/guides/analyzers-conventions

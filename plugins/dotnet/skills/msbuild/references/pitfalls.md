@@ -24,8 +24,8 @@ Applies to: .NET SDK 8–10+ (MSBuild, NuGet)
 
 ## How to use this list
 
-Each row is **Mistake**, **Fix**, **Link**. Entries marked "verified" were reproduced with `dotnet msbuild -getProperty` on SDK 10.0.401, which
-evaluates without building. Check a suspect value with `dotnet run --file <skill-dir>/scripts/msbuild-inspect.cs -- <csproj> origin <Property>`
+Each row is **Mistake**, **Fix**, **Link**. Entries marked "verified" were reproduced locally, most with `dotnet msbuild -getProperty` on SDK
+10.0.401, which evaluates without building; a row names its version when it differs. Check a suspect value with `dotnet run --file <skill-dir>/scripts/msbuild-inspect.cs -- <csproj> origin <Property>`
 before changing anything, and run `dotnet run --file <skill-dir>/scripts/lint-build-files.cs -- <repo-root>` after.
 
 ## Evaluation order
@@ -128,6 +128,7 @@ before changing anything, and run `dotnet run --file <skill-dir>/scripts/lint-bu
 | `--report-trx` or `--coverage` without the extension package: the run fails with exit code 5 | Reference `Microsoft.Testing.Extensions.TrxReport` or `Microsoft.Testing.Extensions.CodeCoverage` | [CI recipes](ci-pipelines.md#test-results-and-coverage) |
 | Leaving `TestingPlatformDotnetTestSupport` set after switching to the new mode | Remove it (and the capture and show-failure properties) | [deprecations](deprecations.md#testing) |
 | A test module with zero tests fails with exit code 8 | Fix discovery or filters; `--ignore-exit-code 8` only on purpose | [test projects](test-projects.md#running-tests) |
+| Reading repeated `--filter-trait` values as AND (`Category=Docker` plus `Leg=Linux`): they are OR, so the leg runs both sets (verified, xUnit.net 4.0.1) | One leg trait per class; exclude with `--filter-not-trait` | [tiers and filters](test-projects.md#tiers-and-filters) |
 
 ## Native AOT, trimming and runtime identifiers
 
@@ -136,6 +137,7 @@ before changing anything, and run `dotnet run --file <skill-dir>/scripts/lint-bu
 | `IsAotCompatible` on a project that targets `netstandard2.0` or an old TFM: NETSDK1210 | Condition it on `IsTargetFrameworkCompatible(..., 'net8.0')` | [publish, AOT, trimming](publish-aot-trimming.md#isaotcompatible-as-a-repository-default) |
 | `RuntimeIdentifier` in a shared props file and a solution build: NETSDK1134 | Set the RID per project, or pass it at publish time | [runtime identifiers](publish-aot-trimming.md#single-file-self-contained-and-runtime-identifiers) |
 | Expecting a RID to make the app self-contained (not so for net8.0 and later) or `PublishAot` to apply to `build` | Set `SelfContained` or `PublishSelfContained` explicitly; AOT and single-file imply it on publish only | [deprecations](deprecations.md#sdk-properties-and-switches) |
+| An unconditional `KnownILCompilerPack` pin kept after an SDK update: it rolls the newer bundled ILCompiler pack back to the pinned version | Apply the pin only while the bundled `ILCompilerPackVersion` is older (`VersionLessThan`) | [pinning the AOT compiler pack](publish-aot-trimming.md#pinning-the-aot-compiler-pack) |
 | `PublishAot` build errors surfacing only at publish | Run the analyzers during build with `IsAotCompatible` and triage with `aot-warnings.cs` | [triage](publish-aot-trimming.md#triage-with-aot-warningscs) |
 
 ## Solutions and filters
@@ -157,6 +159,7 @@ before changing anything, and run `dotnet run --file <skill-dir>/scripts/lint-bu
 | Committing lock files for libraries that no one ships directly: NuGet does not use them for consumers | Commit them for applications and tools only | [nuget-configuration.md](nuget-configuration.md#lock-files) |
 | Audit warnings as errors everywhere: a new advisory breaks unrelated builds | `WarningsNotAsErrors` for NU1901 to NU1904 and a dedicated audit job | [nuget-configuration.md](nuget-configuration.md#nuget-audit) |
 | `ContinuousIntegrationBuild` on in local builds: it turns on `DeterministicSourcePaths` (verified), so source paths are remapped and debugging can lose the source | Enable it only when a CI environment variable is present | [signing-and-reproducibility.md](signing-and-reproducibility.md#reproducible-build-settings) |
+| `No test projects were found.` (exit code 1) from `dotnet test --no-build` in a fresh test job (MTP mode, verified on SDK 10.0.404 and 11.0.100): the package cache is empty and `--no-build` implies `--no-restore` | `dotnet restore <project>` before the test step | [fanning tests out](ci-pipelines.md#fanning-tests-out-across-jobs) |
 | `dotnet test` after a build without `--no-build`: it compiles again under a test slot and the test CPU limit | Build once, then `dotnet test --no-build`, both through the gate | [build-gate.md](build-gate.md#classification) |
 
 ## Build-performance notes

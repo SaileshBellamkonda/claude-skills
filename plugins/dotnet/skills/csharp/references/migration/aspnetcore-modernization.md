@@ -255,7 +255,7 @@ Polly 8 keeps running v7 policies, so upgrade the package first and migrate call
   `Microsoft.Extensions.Http.Resilience`: `AddStandardResilienceHandler()` for the default stack, or
   `AddResilienceHandler("name", builder => ...)` for a custom one.
 - Do not stack a Polly retry on a client that already retries; disable retries for non-idempotent methods.
-- Detail: [../runtime/caching-resilience.md](../runtime/caching-resilience.md#resilience-pipelines-with-polly-v8), [../runtime/networking-http.md](../runtime/networking-http.md#http-resilience).
+- Detail: [../libs/polly/resilience-pipelines.md](../libs/polly/resilience-pipelines.md), [../runtime/networking-http.md](../runtime/networking-http.md#http-resilience).
 
 ## IMemoryCache to HybridCache
 

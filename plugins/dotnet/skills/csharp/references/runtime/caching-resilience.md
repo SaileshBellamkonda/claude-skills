@@ -1,6 +1,7 @@
 # Caching and Resilience
 
-IMemoryCache, IDistributedCache, HybridCache, Polly v8 resilience pipelines, Microsoft.Extensions.Resilience and System.Threading.RateLimiting.
+IMemoryCache, IDistributedCache, HybridCache, Microsoft.Extensions.Resilience and System.Threading.RateLimiting. Polly v8
+pipelines themselves: [../libs/polly/resilience-pipelines.md](../libs/polly/resilience-pipelines.md).
 Applies to: .NET 5–11
 
 ## Contents
@@ -10,7 +11,6 @@ Applies to: .NET 5–11
 - [IDistributedCache](#idistributedcache)
 - [HybridCache](#hybridcache)
 - [Cache key and security rules](#cache-key-and-security-rules)
-- [Resilience pipelines with Polly v8](#resilience-pipelines-with-polly-v8)
 - [Microsoft.Extensions.Resilience](#microsoftextensionsresilience)
 - [Rate limiting](#rate-limiting)
 - [Additions by release](#additions-by-release)
@@ -176,56 +176,9 @@ Performance and safety:
 - Interpolated strings passed directly to the `HybridCache` key parameter keep room for allocation-free keys in future releases.
 - Do not cache per-user or authorized data under shared keys.
 
-## Resilience pipelines with Polly v8
-
-Packages: `Polly.Core` (`ResiliencePipelineBuilder`, strategies), `Polly.Extensions` (DI registration and telemetry), `Polly.RateLimiting`, `Polly.Testing`. Polly v8 replaces the v7 policy API.
-
-```csharp
-ResiliencePipeline pipeline = new ResiliencePipelineBuilder()
-    .AddTimeout(TimeSpan.FromSeconds(30))                 // outermost: total budget
-    .AddRetry(new RetryStrategyOptions
-    {
-        MaxRetryAttempts = 3,
-        Delay = TimeSpan.FromMilliseconds(500),
-        BackoffType = DelayBackoffType.Exponential,
-        UseJitter = true,
-        ShouldHandle = new PredicateBuilder().Handle<IOException>().Handle<TimeoutRejectedException>()
-    })
-    .AddCircuitBreaker(new CircuitBreakerStrategyOptions
-    {
-        FailureRatio = 0.5,
-        MinimumThroughput = 20,
-        SamplingDuration = TimeSpan.FromSeconds(30),
-        BreakDuration = TimeSpan.FromSeconds(15)
-    })
-    .AddTimeout(TimeSpan.FromSeconds(5))                  // innermost: per attempt
-    .Build();
-
-Result result = await pipeline.ExecuteAsync(
-    async (CancellationToken ct) => await client.FetchAsync(ct).ConfigureAwait(false),
-    cancellationToken);
-```
-
-| Strategy | Purpose | Notes |
-|---|---|---|
-| Retry (`AddRetry`) | Transient faults | Exponential backoff plus jitter; cap attempts and total time; idempotent operations only |
-| Timeout (`AddTimeout`) | Bound latency | Throws `TimeoutRejectedException`, not `TimeoutException`; cooperative via the token |
-| Circuit breaker (`AddCircuitBreaker`) | Stop hammering a failing dependency | Tune `MinimumThroughput` so a few failures do not open it; handle `BrokenCircuitException` |
-| Hedging (`AddHedging`) | Cut tail latency with parallel attempts | Idempotent reads only; adds load |
-| Fallback (`AddFallback`) | Substitute a value or call | Keep it cheap and safe |
-| Rate limiter (`AddRateLimiter`, `AddConcurrencyLimiter`) | Protect a dependency or yourself | Wraps `System.Threading.RateLimiting` |
-
-- Order matters: strategies run outer to inner. Typical order: rate limiter, total timeout, retry, circuit breaker, attempt timeout (the order the HTTP standard handler uses; see [networking-http.md](networking-http.md)).
-- Pipelines are thread safe and cheap to execute; build once and reuse (store in a field or register in DI), never build per call.
-- Pass the real `CancellationToken`; the callback receives the pipeline's linked token, use it.
-- Retry only what is safe: HTTP `GET`, idempotent keyed writes. Do not retry on caller cancellation, validation errors or non-transient 4xx (408 and 429 are the usual transient exceptions).
-- Register pipelines in DI with `services.AddResiliencePipeline("orders", builder => builder.AddRetry(...))` and resolve with `ResiliencePipelineProvider<string>.GetPipeline("orders")`. Pipelines registered this way emit Polly telemetry (metrics and logs).
-- Generic pipelines (`ResiliencePipelineBuilder<HttpResponseMessage>`) let `ShouldHandle` inspect results, not just exceptions.
-- Avoid stacking two retry layers (for example a Polly retry around a client that already retries); multiply attempts and delays accidentally otherwise.
-
 ## Microsoft.Extensions.Resilience
 
-`Microsoft.Extensions.Resilience` builds on Polly for hosting scenarios: DI registration, telemetry enrichment and test helpers. `Microsoft.Extensions.Http.Resilience` is its HTTP layer (`AddStandardResilienceHandler`, `AddStandardHedgingHandler`, `AddResilienceHandler`; defaults in [networking-http.md](networking-http.md)).
+`Microsoft.Extensions.Resilience` builds on Polly for hosting scenarios: DI registration, telemetry enrichment and test helpers. Strategies, their order and the pipeline rules: [../libs/polly/resilience-pipelines.md](../libs/polly/resilience-pipelines.md). `Microsoft.Extensions.Http.Resilience` is its HTTP layer (`AddStandardResilienceHandler`, `AddStandardHedgingHandler`, `AddResilienceHandler`; defaults in [networking-http.md](networking-http.md)).
 
 - Prefer the standard handler for `HttpClient`; write custom pipelines for non-HTTP calls (databases, message brokers, SDK clients).
 - Dynamic reload: `AddResilienceHandler` overloads expose `ResilienceHandlerContext` so `context.EnableReloads<TOptions>("name")` re-reads options from configuration.

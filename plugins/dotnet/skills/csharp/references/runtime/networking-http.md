@@ -75,6 +75,7 @@ public sealed class GitHubClient(HttpClient httpClient)
 - Handler pipeline: `AddHttpMessageHandler<T>()` adds a transient `DelegatingHandler`; `ConfigurePrimaryHttpMessageHandler` sets the innermost handler; `SetHandlerLifetime` changes the 2-minute rotation.
 - Do not depend on the factory-default primary handler type (it is an implementation detail). Set one explicitly through `ConfigureHttpClientDefaults` or `UseSocketsHttpHandler`.
 - Unbounded input must never become a client name; each distinct name creates a handler and pool.
+- Declarative REST interfaces over a factory client (Refit, a third-party library): [../libs/refit/refit-clients.md](../libs/refit/refit-clients.md).
 
 ### Pitfalls
 
@@ -139,7 +140,7 @@ Namespace `System.Net.Http.Json` (in-box). Library code passes `ConfigureAwait(f
 
 ## HTTP resilience
 
-Package: `Microsoft.Extensions.Http.Resilience` (built on Polly v8 and `Microsoft.Extensions.Resilience`). Details of Polly pipelines: [caching-resilience.md](caching-resilience.md).
+Package: `Microsoft.Extensions.Http.Resilience` (built on Polly v8 and `Microsoft.Extensions.Resilience`). Details of Polly pipelines: [../libs/polly/resilience-pipelines.md](../libs/polly/resilience-pipelines.md).
 
 ```csharp
 IHttpClientBuilder builder = services.AddHttpClient<GitHubClient>();

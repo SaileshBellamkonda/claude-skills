@@ -144,12 +144,21 @@ a project has none and the user asks for one.
 | HttpClient, IHttpClientFactory, HTTP resilience, HTTP/3, sockets, WebSockets | [networking-http.md](references/runtime/networking-http.md) |
 | Generic host, BackgroundService, dependency injection, keyed services, options, configuration | [hosting-di-configuration.md](references/runtime/hosting-di-configuration.md) |
 | ILogger, LoggerMessage generator, redaction, Activity tracing, metrics, OpenTelemetry, diagnostics tools | [logging-diagnostics-telemetry.md](references/runtime/logging-diagnostics-telemetry.md) |
-| Memory and distributed caching, HybridCache, resilience pipelines | [caching-resilience.md](references/runtime/caching-resilience.md) |
+| Memory and distributed caching, HybridCache, Microsoft.Extensions.Resilience, rate limiting | [caching-resilience.md](references/runtime/caching-resilience.md) |
 | Hashing, encryption, random numbers, certificates, post-quantum algorithms | [security-cryptography.md](references/runtime/security-cryptography.md) |
 | Generic math, Int128, Half, BigInteger, decimal, DateTime, DateOnly, TimeOnly, time zones | [numerics-dates.md](references/runtime/numerics-dates.md) |
 | P/Invoke, LibraryImport, marshalling, function pointers, COM, native libraries | [interop-native.md](references/runtime/interop-native.md) |
 | Self-contained, single-file, ReadyToRun, containers, runtime configuration, RIDs | [deployment-publishing.md](references/runtime/deployment-publishing.md) |
 | SDK, global.json, file-based apps, dotnet tools, analyzers, test platforms | [sdk-tooling-testing.md](references/runtime/sdk-tooling-testing.md) |
+
+## Routing: third-party libraries (`references/libs/`)
+
+`runtime/` covers only the .NET runtime, the BCL and `Microsoft.Extensions.*`; a third-party library has its own folder here.
+
+| Load when the task involves | File |
+|---|---|
+| Refit REST clients: interface attributes, typed and raw-JSON overloads, keyed registration over `IHttpClientFactory`, pagination | [refit/refit-clients.md](references/libs/refit/refit-clients.md) |
+| Polly v8 resilience pipelines: strategies and their order, `ResiliencePipelineBuilder`, DI registration, telemetry | [polly/resilience-pipelines.md](references/libs/polly/resilience-pipelines.md) |
 
 ## Routing: Native AOT and trimming (`references/aot/`)
 

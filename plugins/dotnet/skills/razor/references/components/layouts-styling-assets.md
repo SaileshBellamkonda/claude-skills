@@ -12,6 +12,7 @@ Applies to: .NET 8–10 (Blazor Web App); `.NET 9` and `.NET 10` changes tagged.
 - [CSS isolation](#css-isolation)
 - [Static assets](#static-assets)
 - [Fingerprinting, ImportMap and preloading](#fingerprinting-importmap-and-preloading)
+- [Favicon and web fonts](#favicon-and-web-fonts)
 - [Component library assets](#component-library-assets)
 - [Theming contract of a component library](#theming-contract-of-a-component-library)
 - [Visual defaults for data-dense UI](#visual-defaults-for-data-dense-ui)
@@ -226,6 +227,17 @@ Standalone WebAssembly (`.NET 10`) opt-in:
 - Hard-code nothing fingerprinted: reference assets through `@Assets[...]` so cache busting works.
 - Deployment and WebAssembly boot-file caching changes: [performance.md](performance.md).
 
+## Favicon and web fonts
+
+- A document with no `<link rel="icon">` lets the browser fall back to requesting `/favicon.ico` (the HTML standard
+  allows it and browsers do it): a 404 in the logs, or a hit on a catch-all route. Link the app's icon, or declare none
+  with `<link rel="icon" href="data:,">`.
+- Google Fonts from Google's CDN: every visitor's browser connects to Google's servers, which see the visitor's IP
+  address and request headers (user agent, referer). Self-host the font files so no third party sees the visit, or make
+  the CDN an opt-in setting.
+  If the CDN is used, a CSP allows `fonts.googleapis.com` under `style-src` and `fonts.gstatic.com` under `font-src`
+  ([security.md](security.md#content-security-policy)).
+
 ## Component library assets
 
 - Razor class library `wwwroot` files are served at `_content/{PACKAGE ID}/{path}`. In a Web App,
@@ -260,6 +272,15 @@ carries no theme of its own; the host (or its shell) supplies one.
   them. Building a theme object, choosing a palette or loading fonts belongs to the host.
 - Consider a test that scans the library's `.razor`, `.razor.css`, `.css` and `.cs` files for color literals,
   `@font-face` and font files, so a hard-coded color fails the build instead of a later host.
+- A component library that does ship default token values declares them under `:where(:root)` (specificity 0),
+  including its dark-mode block, so a host `:root` rule overrides them in both color modes whatever the stylesheet
+  order. Plain `:root` defaults linked after the host's sheet win the tie instead, in either mode (a media query adds
+  no specificity).
+
+```css
+:where(:root) { --contoso-surface: #ffffff; }
+@media (prefers-color-scheme: dark) { :where(:root) { --contoso-surface: #121212; } }
+```
 
 ## Visual defaults for data-dense UI
 
@@ -297,5 +318,7 @@ Defaults for operational screens (tables, dashboards, detail panels); the projec
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/components/class-libraries?view=aspnetcore-10.0
 - https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-numeric
 - https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties
+- https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Selectors/:where
+- https://html.spec.whatwg.org/multipage/links.html#rel-icon
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

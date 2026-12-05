@@ -137,6 +137,7 @@ index. Obsolete and removed APIs are in [deprecations.md](deprecations.md).
 | Two components (or two Razor Pages) with the same route template: ambiguous match at runtime | Make templates unique; use constraints (`{id:int}`) to disambiguate | [routing-navigation.md](components/routing-navigation.md#route-templates) |
 | Catching `NavigationException`, or expecting code after `NavigateTo` not to run in static SSR | `NavigateTo` throws by design to stop the request; let it propagate. `.NET 10`: `BlazorDisableThrowNavigationException` changes this (the Blazor Web App template sets it) so code continues | [routing-navigation.md](components/routing-navigation.md#navigationmanager) |
 | `NavigateTo(url, forceLoad: true)` as a habit | It forces a full page load and drops interactive state and enhanced navigation. Use it only to leave client routing or to re-enter static SSR | [routing-navigation.md](components/routing-navigation.md#enhanced-navigation-interplay) |
+| Interactive Server island on a statically routed page shows data for the previous address after a link click during circuit startup (`NavigationManager.Uri` is stale) | `<body data-enhance-nav="false">` so each link click is a full page load and the circuit starts at the browser's address | [routing-navigation.md](components/routing-navigation.md#enhanced-navigation-interplay) |
 | Routable components in `.Client` not found by server routing | `MapRazorComponents<App>().AddAdditionalAssemblies(...)` and `Router AdditionalAssemblies` | [routing-navigation.md](components/routing-navigation.md#router-and-routesrazor) |
 | Optional root route `@page "/{slug?}"` captures `app.styles.css` | Add `:nonfile`: `@page "/{slug:nonfile?}"` | [routing-navigation.md](components/routing-navigation.md#route-constraints) |
 | Custom not-found UI through a router `<NotFound>` fragment (`.NET 10` docs show only `NotFoundPage`) | Use `NotFoundPage="typeof(Pages.NotFound)"` and `NavigationManager.NotFound()` | [routing-navigation.md](components/routing-navigation.md#not-found-handling) |
@@ -216,6 +217,7 @@ index. Obsolete and removed APIs are in [deprecations.md](deprecations.md).
 - [Partial views in ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/mvc/views/partial?view=aspnetcore-10.0)
 - [Diagnostic code analysis in ASP.NET Core apps](https://learn.microsoft.com/en-us/aspnet/core/diagnostics/code-analysis?view=aspnetcore-10.0)
 - [What's new in ASP.NET Core 10](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0?view=aspnetcore-10.0)
+- [Enhanced navigation during circuit startup not delivered to the circuit (dotnet/aspnetcore issue)](https://github.com/dotnet/aspnetcore/issues/70391)
 - [Migrate from ASP.NET Core in .NET 7 to .NET 8](https://learn.microsoft.com/en-us/previous-versions/aspnet/core/migration/70-to-80?view=aspnetcore-9.0)
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

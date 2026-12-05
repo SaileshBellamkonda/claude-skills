@@ -7,6 +7,7 @@ Applies to: .NET 8–10 (standalone Blazor WebAssembly and the `.Client` project
 ## Contents
 
 - [Execution modes](#execution-modes)
+- [Adding packages](#adding-packages)
 - [Build tools workload](#build-tools-workload)
 - [AOT compilation](#aot-compilation)
 - [IL trimming](#il-trimming)
@@ -31,6 +32,13 @@ Applies to: .NET 8–10 (standalone Blazor WebAssembly and the `.Client` project
   Server-rendered components are ordinary server code.
 - Interactive Server needs none of this; prefer `InteractiveAuto` to hide the cold start of a large bundle
   ([performance.md](performance.md)).
+
+## Adding packages
+
+Framework packages for the browser project (`Microsoft.AspNetCore.Components.WebAssembly.*`) are versioned with .NET
+(10.0.x targets `net10.0`). Add them with `dotnet add package <id> --version <version>`, the version's major matching
+the target framework (a `net9.0` project takes `9.0.x`). Without `--version` the newest version is chosen, which can
+belong to a later .NET release than the project targets.
 
 ## Build tools workload
 
@@ -208,6 +216,8 @@ ASP.NET Core Native AOT support table (the same in `.NET 9` and `.NET 10`):
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/webassembly-native-dependencies?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/native-aot?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/trimming-options
+- https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-package-add
+- https://www.nuget.org/packages/Microsoft.AspNetCore.Components.WebAssembly
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

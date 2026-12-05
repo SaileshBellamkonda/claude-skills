@@ -273,6 +273,10 @@ each component.
 
 - Prefer push (server-sent events, SignalR). When the stream drops, reconnect with backoff, and poll meanwhile if the
   data must stay fresh.
+- One stream per tab: the service multiplexes every subscription in the tab over it rather than each component
+  opening its own. For streams the browser opens (WebAssembly, JS `EventSource`, a stream through the host's
+  forwarder): without HTTP/2, browsers cap server-sent event connections at six per browser and domain, shared by all
+  tabs, so serve them over HTTP/2 as well. An Interactive Server feed opens its stream on the server.
 - Stop polling while the tab is hidden (Page Visibility API: a JS module listens for `visibilitychange` and calls a
   `[JSInvokable]` method), and read once when the tab becomes visible again.
 - If the backend can write trailing data after a terminal status, read once more after it.
@@ -377,6 +381,11 @@ else
   (`<CascadingValue Value="this">@ChildContent</CascadingValue>` rendered after load); it does not rerender other
   subscribers by itself.
 - WebAssembly: use your own JS interop around `localStorage` (values are readable and editable by the user).
+- A choice the first paint depends on (light or dark color mode) goes in a cookie as well: browser storage is out of
+  reach while prerendering, but `App.razor` reads the cookie from the cascading `HttpContext` and sets the mode on
+  `<html>`, so the prerender starts in the right colors instead of flashing. Without the cookie, fall back to
+  `prefers-color-scheme`. Write the cookie from JS (`document.cookie`) or an endpoint: an interactive component cannot
+  set response headers.
 
 ## Service lifetimes and scope
 
@@ -433,5 +442,8 @@ A DI scope tied to the **component** rather than the circuit: `@inherits OwningC
 - https://learn.microsoft.com/en-us/dotnet/api/system.threading.periodictimer.-ctor
 - https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.time.testing.faketimeprovider
 - https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API
+- https://developer.mozilla.org/en-US/docs/Web/API/EventSource
+- https://learn.microsoft.com/en-us/aspnet/core/blazor/components/httpcontext?view=aspnetcore-10.0
+- https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-color-scheme
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

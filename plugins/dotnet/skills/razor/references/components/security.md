@@ -199,6 +199,11 @@ When the browser calls APIs through the host (YARP or a hand-written proxy) and 
   for example by storing the original sign-in time (a claim or an `AuthenticationProperties.Items` entry) at sign-in and
   rejecting the cookie in `OnValidatePrincipal` once it is older than the maximum. Do not use `IssuedUtc`: sliding
   renewal resets it.
+- A stream (a SignalR connection, a server-sent events response, a forwarded stream) is authorized when it opens and
+  is not re-checked: SignalR does not revalidate the user during a connection, and by default the connection keeps
+  working after the access token expires (`HttpConnectionDispatcherOptions.CloseOnAuthenticationExpiration`, default
+  `false`, closes it at expiry). Bound every stream by the session lifetime: end it at the absolute cap and on sign-out
+  ([Hardening the BFF forwarder](#hardening-the-bff-forwarder)).
 
 ## Antiforgery
 
@@ -226,7 +231,8 @@ connect-src 'self' http: ws: wss:; upgrade-insecure-requests`.
 | Directive | Blazor notes |
 |---|---|
 | `script-src` | `'self'`; WebAssembly adds `'wasm-unsafe-eval'`; inline scripts need hashes with `'unsafe-hashes'` (the template `NavMenu` inline `onclick`; or move it into a JS module) |
-| `style-src` | `'self'`; add `'unsafe-inline'` only if the app uses inline styles. The `.NET 10` `ReconnectModal` inserts no styles at runtime |
+| `style-src` | `'self'`; add `'unsafe-inline'` only if the app uses inline styles. The `.NET 10` `ReconnectModal` inserts no styles at runtime. Google Fonts stylesheets need `https://fonts.googleapis.com` |
+| `font-src` | falls back to `default-src` (`'self'` in the baseline), so self-hosted fonts need no entry; a font CDN needs its host (Google Fonts: `https://fonts.gstatic.com`). Self-hosting is preferable: [layouts-styling-assets.md](layouts-styling-assets.md#favicon-and-web-fonts) |
 | `<ImportMap />` (`.NET 9+`) | renders an inline script: allow with integrity (`<ImportMap integrity="@integrity" />`, preferred) or a nonce (`<ImportMap nonce="@nonce" />`) |
 | `frame-ancestors`, `report-to`, `report-uri`, `sandbox` | not supported in a `<meta>` CSP; send a header |
 
@@ -294,6 +300,9 @@ Blazor blocks iframe embedding automatically when compression is configured (`fr
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0
 - https://github.com/dotnet/yarp
+- https://learn.microsoft.com/en-us/aspnet/core/signalr/authn-and-authz?view=aspnetcore-10.0
+- https://learn.microsoft.com/en-us/aspnet/core/signalr/configuration?view=aspnetcore-10.0
+- https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/font-src
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-9.0
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

@@ -124,8 +124,8 @@ Starter components; each ends in `.template`, so copy it, drop the suffix and re
 | IJSRuntime, JS modules, object references, calling .NET from JavaScript, JSImport and JSExport | [js-interop.md](references/components/js-interop.md) |
 | Authentication state, AuthorizeView, `[Authorize]`, permission-gated navigation, BFF forwarder hardening, server vs WebAssembly security, XSS | [security.md](references/components/security.md) |
 | Rendering performance, Virtualize, QuickGrid, event throttling, WebAssembly download size | [performance.md](references/components/performance.md) |
-| WebAssembly AOT compilation, trimming, AOT limits for Server, Pages and MVC | [webassembly-aot-trimming.md](references/components/webassembly-aot-trimming.md) |
-| Layouts, CSS isolation, static assets, HeadContent, PageTitle, sections; theming contract of a component library; visual defaults (surfaces, series versus status colors, tabular numbers, spacing) | [layouts-styling-assets.md](references/components/layouts-styling-assets.md) |
+| WebAssembly AOT compilation, trimming, AOT limits for Server, Pages and MVC; adding framework packages (version per target framework) | [webassembly-aot-trimming.md](references/components/webassembly-aot-trimming.md) |
+| Layouts, CSS isolation, static assets, HeadContent, PageTitle, sections; favicon and web fonts; theming contract of a component library; visual defaults (surfaces, series versus status colors, tabular numbers, spacing) | [layouts-styling-assets.md](references/components/layouts-styling-assets.md) |
 | ErrorBoundary, page states (loading, empty, error, forbidden, not found), unhandled errors, reconnection UI, logging, metrics, tracing | [errors-diagnostics.md](references/components/errors-diagnostics.md) |
 | Component unit tests, end-to-end tests | [testing.md](references/components/testing.md) |
 

@@ -263,6 +263,14 @@ Behavior and opt-outs (`data-enhance-nav="false"`, `data-permanent`, `Enhance`) 
   undid); `enhancednavigationstart` and `enhancednavigationend` events also exist (see
   [js-interop.md](js-interop.md) for registering listeners from a JS initializer).
 - `NavigationManager.Refresh()` uses enhanced navigation to reload the current page.
+- `data-enhance-nav` is read from the link's closest ancestor that carries it, so `<body data-enhance-nav="false">`
+  makes every link a full page load (a nearer `data-enhance-nav="true"` re-enables a subtree). It governs link clicks,
+  not `NavigateTo` from an interactive component.
+- Consider it for server-rendered documents (static routing) that host interactive Server islands reading the address
+  (`[SupplyParameterFromQuery]`, query-string view state): an enhanced navigation that completes while a circuit is
+  starting is not delivered to it (`notifyLocationChanged` skips renderers not yet attached), so the island's
+  `NavigationManager.Uri` stays on the start address until the next navigation (open issue, .NET 10). A full page load
+  starts each circuit at the browser's address.
 - State persisted for the next interactive component across enhanced navigation:
   [state-and-persistence.md](state-and-persistence.md).
 
@@ -331,5 +339,8 @@ Blazor WebAssembly only. Defers downloading rarely used assemblies until a route
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/webassembly-lazy-load-assemblies?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-9.0
+- https://github.com/dotnet/aspnetcore/blob/main/src/Components/Web.JS/src/Services/NavigationEnhancement.ts
+- https://github.com/dotnet/aspnetcore/blob/main/src/Components/Web.JS/src/Services/NavigationManager.ts
+- https://github.com/dotnet/aspnetcore/issues/70391
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

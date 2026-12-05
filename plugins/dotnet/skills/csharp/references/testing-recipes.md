@@ -268,6 +268,15 @@ public sealed class OrderRepositoryTests(PostgresFixture postgres) : IClassFixtu
   Feed the connection string to a `WebApplicationFactory` through `ConfigureAppConfiguration` for end-to-end tests.
 - Tag these tests so the default run stays fast and offline: `dotnet test --filter-not-trait "Category=Integration"`; run
   them where a container engine exists with `--filter-trait "Category=Integration"`.
+- A workable default: probe the engine once per run before starting a container (for example, run `docker info` from the fixture). When no
+  engine answers, skip with a reason (xUnit v3 `Assert.Skip("No container engine")`). When an engine answers but the
+  container fails to start, fail: that is a real defect, not a missing prerequisite. In CI, run `docker info` as its own
+  step before the integration tests, so a broken runner fails early and loudly instead of skipping everything.
+- Engine settings: With Rancher Desktop as the engine, set
+  `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1` (properties key `host.override`, "the host that exposes Docker's ports") so
+  Testcontainers connects to the mapped ports on the loopback address. Rancher Desktop also needs the `moby` (dockerd)
+  engine, since `containerd` has no Docker API. Disabling the resource reaper (`TESTCONTAINERS_RYUK_DISABLED`) is not a
+  fix for connection errors; it only leaves containers behind.
 
 ## F. Code coverage
 
@@ -361,6 +370,10 @@ dotnet publish test/AotSmoke -r linux-x64 -c Release -o artifacts/aot-smoke
   `IsAotCompatible` ([aot/overview-and-setup.md](aot/overview-and-setup.md#libraries-isaotcompatible)).
 - Web apps: publish the real host (`WebApplication.CreateSlimBuilder`), start it, call a health and a JSON endpoint, then
   stop it by the recorded process id ([aot/aspnetcore-and-hosting-aot.md](aot/aspnetcore-and-hosting-aot.md)).
+- Keep APIs that defeat AOT or determinism out of production code at build time: the `Microsoft.CodeAnalysis.BannedApiAnalyzers`
+  package with a `BannedSymbols.txt` of documentation ids, one per line with an optional `;reason` (for example
+  `P:System.DateTime.Now;Use TimeProvider`, `M:System.Type.GetType(System.String)`), reports every use as a warning. Where an analyzer does not fit (a rule about folders or file contents), a unit test that scans
+  the project's source files for the banned pattern and lists every hit with its path does the same job.
 
 ## CI order of operations
 
@@ -383,5 +396,9 @@ run the AOT smoke job, pack last.
 - [Testcontainers for .NET: PostgreSQL module](https://dotnet.testcontainers.org/modules/postgres/)
 - [Testcontainers for .NET: xUnit.net](https://dotnet.testcontainers.org/test_frameworks/xunit_net/)
 - [Native AOT deployment](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/)
+- [BannedApiAnalyzers (BannedSymbols.txt format)](https://github.com/dotnet/roslyn-analyzers/blob/main/src/Microsoft.CodeAnalysis.BannedApiAnalyzers/BannedApiAnalyzers.Help.md)
+- [Testcontainers for .NET: custom configuration](https://dotnet.testcontainers.org/custom_configuration/)
+- [Testcontainers for .NET: resource reaper](https://dotnet.testcontainers.org/api/resource_reaper/)
+- [Rancher Desktop: using Testcontainers](https://docs.rancherdesktop.io/how-to-guides/using-testcontainers/)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

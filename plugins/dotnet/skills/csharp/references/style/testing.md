@@ -205,7 +205,8 @@ public async Task GetOrderAsync_BlankId_ThrowsArgumentException(string? orderId)
 
 - Test methods return `Task` (or `ValueTask`), never `async void`.
 - Never block on a task (`.Result`, `.Wait()`) in a test.
-- Do not add `ConfigureAwait(false)` in test methods; xUnit's analyzer (xUnit1030) flags it.
+- Do not add `ConfigureAwait(false)` in test methods; xUnit's analyzer (xUnit1030) flags it. If CA2007 is on in test
+  projects, prefer turning it off there in `.editorconfig`; if it stays on, `ConfigureAwait(true)` satisfies both.
 - xUnit v3: pass `TestContext.Current.CancellationToken` to every call that accepts a token (analyzer xUnit1051), so
   the run can cancel a hanging test. On xUnit v2 use `CancellationToken.None`.
 - Test cancellation explicitly: pass a pre-cancelled token and assert `OperationCanceledException`.
@@ -228,6 +229,10 @@ public async Task GetOrderAsync_BlankId_ThrowsArgumentException(string? orderId)
 - Cancellation and error propagation in async code.
 - Skip: private members, auto-properties, framework behaviour, and generated code.
 - A bug fix starts with a test that reproduces the bug and fails.
+- Pin a public extension point (an interface, options type or enum that other packages implement or consume) so any change
+  is deliberate: PublicApiAnalyzers (`PublicAPI.Shipped.txt`), package validation, or an API snapshot test.
+- Test an extension scenario (a consumer implementing your interfaces, registering through your `Add{Feature}` method)
+  from a project that has no `InternalsVisibleTo` grant, so it sees only what a real consumer sees.
 
 ## Categories and running tests
 

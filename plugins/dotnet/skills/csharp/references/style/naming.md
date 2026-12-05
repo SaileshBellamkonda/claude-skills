@@ -160,7 +160,7 @@ No editorconfig rule exists for these, so the conventional .NET style applies an
 | Element | Convention | Example |
 |---|---|---|
 | Extension class | `{Feature}Extensions` | `StringExtensions`, `HttpClientExtensions` |
-| DI registration class | `{Feature}ServiceCollectionExtensions` | `OrderServiceCollectionExtensions` |
+| DI registration class | `{Feature}ServiceCollectionExtensions`; an area prefix (`{Area}{Feature}ServiceCollectionExtensions`) when two assemblies would otherwise declare the same class name in one namespace | `OrderServiceCollectionExtensions`, `StorageOrderServiceCollectionExtensions` |
 | DI registration method | `Add{Feature}` | `AddOrders(this IServiceCollection services)` |
 | Builder extension class | `{Feature}BuilderExtensions` | `OrderBuilderExtensions` |
 

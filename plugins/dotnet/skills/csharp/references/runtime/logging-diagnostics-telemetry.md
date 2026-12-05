@@ -7,6 +7,7 @@ Applies to: .NET 5–11
 
 - [ILogger basics](#ilogger-basics)
 - [LoggerMessage source generator](#loggermessage-source-generator)
+- [Where log methods live and message hygiene](#where-log-methods-live-and-message-hygiene)
 - [Scopes](#scopes)
 - [Filtering and providers](#filtering-and-providers)
 - [Redaction and compliance](#redaction-and-compliance)
@@ -64,11 +65,25 @@ public sealed partial class ImportService(ILogger<ImportService> logger)
 - Template placeholders match parameter names case-insensitively (`{File}` binds `file`). Parameters without a placeholder raise SYSLIB1015 and appear only in structured state.
 - Instance methods take the logger from an `ILogger` field; since `.NET 9` also from an `ILogger` primary-constructor parameter (the field wins when both exist).
 - Constructor overloads (`.NET 8`): `LoggerMessage(LogLevel level, string message)`, `(LogLevel level)`, `(string message)`; the event id is generated if omitted. `EventName` sets the event name.
-- Use unique event ids per category (the generator warns on duplicates); reserve ranges per component.
+- Use unique event ids (the generator warns on duplicates within a type); see the next section for ranges per library.
 - Generic logging methods are supported `.NET 11`, mainly to avoid boxing; `allows ref struct` is not (SYSLIB1011).
 - Format specifiers work: `"Value is {Value:E}"`.
 - Prefer the generator for every hot or repeated message; `LoggerMessage.Define` supports at most six parameters and no dynamic level.
 - In Native AOT projects use the generator exclusively; see [../aot/aot-friendly-patterns.md](../aot/aot-friendly-patterns.md).
+
+## Where log methods live and message hygiene
+
+- A log method (`[LoggerMessage]`, or a scope helper) lives in the `partial` class that is its only caller. When several
+  types share it, gather the shared methods in one internal static partial class (for example `Log`) in the library's
+  own namespace, never in a namespace another library owns.
+- When dashboards, alerts or tests key on event ids, assign them explicitly and keep them unique across the library
+  (not only per type); ranges per component help, and a unit test that reflects over the assembly's `[LoggerMessage]`
+  attributes can enforce uniqueness.
+- Do not start a message with a level word (`INFO:`, `Error -`); every provider records the level already.
+- Template arguments are scalars, enums or types that override `ToString` (or implement `IFormattable`); any other type
+  logs its type name (collections render their items). Use `[LogProperties]` for a complex object.
+- Event id and name are a message's stable identity: queries, alerts and tests key on them and on structured values,
+  never on the rendered text, which changes with wording and localization.
 
 ## Scopes
 
@@ -122,7 +137,10 @@ public static partial void LogUser(this ILogger logger, [Taxonomy.Private] strin
 ```
 
 - Built-in redactors: `ErasingRedactor` (the default fallback; replaces with an empty string) and `HmacRedactor` (HMAC-SHA256 with `KeyId`; still experimental, warning EXTEXP0002). Keys must be secret, base64, at least 44 characters, and rotated.
-- Custom redactors derive from `Redactor` (`GetRedactedLength`, `Redact`); a custom `IRedactorProvider` can replace the default provider.
+- Custom redactors derive from `Redactor` (`GetRedactedLength`, `Redact`); a custom `IRedactorProvider` can replace the default provider. A redactor never throws for any input and writes exactly the length `GetRedactedLength` reports; decide on purpose whether a mask keeps the input length (a fixed-length mask hides it).
+- Outside `[LoggerMessage]` (exception messages, span tags, HTTP traces) redact before building the text: `redactorProvider.GetRedactor(classification).Redact(value)`.
+- Take `IRedactorProvider` from DI. A component that must also work in a host that never called `AddRedaction` needs a safe fallback that erases unknown classifications rather than passing them through.
+- Add a new kind of sensitive data together with its classification, its attribute, a redactor mapping and a test of the mask.
 - `[LogProperties]` (with `[TagName]` and `[LogPropertyIgnore]`; namespace `Microsoft.Extensions.Logging`, package `Microsoft.Extensions.Telemetry.Abstractions`) logs the public properties of a complex parameter as tags (`OmitReferenceName`, `SkipNullProperties`, `Transitive` options). The API reference shows experimental markers on parts of this surface, so expect an experimental-diagnostic warning and verify the exact ID before suppressing it.
 - Redaction operates on strings, so classify scalar values; do not rely on it for object graphs.
 - Redaction is a safety net. The first rule remains: do not put secrets into log arguments.
@@ -194,7 +212,21 @@ public sealed class OrderMetrics
 ```
 
 - Register the factory with `services.AddMetrics()` (included by the default host) and create meters through `IMeterFactory` so tests and containers get isolated meters; `new Meter(...)` is for static, process-wide instrumentation.
-- Names: lower-case, dot separated, with units (`s`, `By`, `{request}`). Tags must have bounded cardinality; never tag with user ids, URLs or exception messages.
+- Names: lower-case, dot separated, with units (`s`, `By`, `{request}`). Tags must have bounded cardinality: values from a small, fixed set (status, outcome, provider, a registered operation name). Never tag with user ids, per-request or per-operation ids, URLs or exception messages, not even in one code path: a backend keeps a time series per tag combination for its whole retention period. Put such ids on the `Activity` (span) instead.
+- Map a value outside the known set to one fixed fallback rather than tagging it verbatim (OpenTelemetry semantic conventions use `_OTHER`). A cardinality leak has no runtime signal; consider a review rule or a test that checks tag keys and values.
+- An in-flight count (`UpDownCounter<T>`) increments when the work starts and decrements in `finally`, so a throw cannot leave it raised:
+
+```csharp
+_active.Add(1);
+try
+{
+    await ProcessAsync(order, cancellationToken).ConfigureAwait(false);
+}
+finally
+{
+    _active.Add(-1);
+}
+```
 - `MeterOptions` and instrument tags are available `.NET 8`; use `TagList` to avoid allocations on hot paths.
 - Test with `MetricCollector<T>` (`Microsoft.Extensions.Diagnostics.Testing`) `.NET 8`.
 - Out-of-process listeners can use wildcards such as `MyApp*` `.NET 9`.
@@ -279,6 +311,7 @@ Liveness and readiness endpoints, `IHealthCheck` and publishing are ASP.NET Core
 
 - [Compile-time logging source generation](https://learn.microsoft.com/en-us/dotnet/core/extensions/logging/source-generation)
 - [Data redaction in .NET](https://learn.microsoft.com/en-us/dotnet/core/extensions/data-redaction)
+- [Creating metrics (instrument types, tags and cardinality)](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/metrics-instrumentation)
 - [What's new in .NET 8 runtime](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-8/runtime)
 - [What's new in .NET libraries for .NET 9](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-9/libraries)
 - [What's new in .NET libraries for .NET 10](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-10/libraries)

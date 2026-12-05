@@ -103,6 +103,9 @@ services.TryAddSingleton<IClock, SystemClock>();           // skip if already re
 services.TryAddEnumerable(ServiceDescriptor.Singleton<IHandler, AuditHandler>());   // multi-registration, no duplicates
 ```
 
+- Never inject `IConfiguration` into a service; bind a section and take `IOptions<T>`, `IOptionsSnapshot<T>` or
+  `IOptionsMonitor<T>` (see [options](#options-pattern)). Reading `IConfiguration` belongs to composition time only.
+
 - Prefer constructor injection with primary constructors (C# 12); expose dependencies as `IFoo`, not concrete types.
 - Factory delegates must be fast, synchronous and side-effect free; never block on a `Task` inside one (deadlock risk). The container does not support async resolution.
 - `IServiceScopeFactory.CreateScope()` / `CreateAsyncScope()` (`.NET 6`) for work outside a request. Dispose scopes with `using` or `await using`.
@@ -136,6 +139,9 @@ ICache small = provider.GetRequiredKeyedService<ICache>("small");
 ```
 
 - Registration: `AddKeyedSingleton`, `AddKeyedScoped`, `AddKeyedTransient`; lookup: `GetKeyedService`, `GetRequiredKeyedService`, `IKeyedServiceProvider`.
+- Library registration methods for clients that exist once per tenant, region or remote system take the service key as a
+  parameter and use `TryAddKeyedSingleton` / `TryAddKeyedScoped` / `TryAddKeyedTransient`, so a second call with the same
+  key keeps the first registration and the host can pre-register its own.
 - `[FromKeyedServices(key)]` binds a constructor or minimal-API parameter; `[ServiceKey]` injects the key used to resolve the service into the factory or constructor.
 - `KeyedService.AnyKey` registers a service for every key (used by keyed `HttpClient`, see [networking-http.md](networking-http.md)); a typo then silently resolves a wrong instance.
 - Keys are compared with `Equals`; use constants or enums, not magic strings spread across files.
@@ -283,6 +289,7 @@ The default binder uses reflection. The configuration binding generator rewrites
 
 ## Sources
 
+- [TryAddKeyedSingleton and the other TryAddKeyed methods](https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.dependencyinjection.extensions.servicecollectiondescriptorextensions.tryaddkeyedsingleton)
 - [.NET Generic Host](https://learn.microsoft.com/en-us/dotnet/core/extensions/generic-host)
 - [Dependency injection guidelines](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection/guidelines)
 - [Options pattern](https://learn.microsoft.com/en-us/dotnet/core/extensions/options)

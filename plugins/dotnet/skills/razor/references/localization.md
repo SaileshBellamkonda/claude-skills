@@ -15,6 +15,7 @@ Applies to: ASP.NET Core 8–10; tags mark .NET 10 specifics
 - [Culture selection UI: Blazor Web App and Blazor Server](#culture-selection-ui-blazor-web-app-and-blazor-server)
 - [Blazor WebAssembly culture](#blazor-webassembly-culture)
 - [Culture-sensitive binding and formatting](#culture-sensitive-binding-and-formatting)
+- [Time zones](#time-zones)
 - [Data annotations localization](#data-annotations-localization)
 - [Pluralization limits](#pluralization-limits)
 - [Right-to-left layouts and the lang attribute](#right-to-left-layouts-and-the-lang-attribute)
@@ -340,6 +341,64 @@ await host.RunAsync();
   ([pages-and-views/model-binding-forms-validation.md](pages-and-views/model-binding-forms-validation.md));
   binding details: [components/forms-binding-validation.md](components/forms-binding-validation.md).
 
+## Time zones
+
+Culture decides how a time is written; the time zone decides which time it is. By default show the user's zone: a saved preference,
+otherwise the browser's.
+
+- Store and transmit instants as UTC (`DateTimeOffset`); convert only for display.
+- On the server (static SSR, Interactive Server, prerendering) `TimeZoneInfo.Local` is the **server's** zone. In
+  WebAssembly it is the browser's zone, unless the app sets `InvariantTimezone` (then it is UTC).
+- Read the browser's IANA zone once with JS interop (`Intl.DateTimeFormat().resolvedOptions().timeZone`) from
+  `OnAfterRenderAsync(firstRender)`, and share it through a small provider component around the layout (a cascading
+  value). `TimeZoneInfo.FindSystemTimeZoneById` accepts IANA ids on every platform (`.NET 6+`).
+- Until the zone is known (prerender, static SSR) render UTC with the zone named, or render the instant in a
+  `<time datetime="...">` element and let a script format it; never present server-local time as the user's.
+
+```js
+// BrowserTimeZone.razor.js
+export function timeZone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
+```
+
+```razor
+@* BrowserTimeZone.razor, placed around @Body in the layout *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<CascadingValue Value="_zone">@ChildContent</CascadingValue>
+
+@code {
+    private TimeZoneInfo _zone = TimeZoneInfo.Utc;
+    private IJSObjectReference? _module;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./Layout/BrowserTimeZone.razor.js");
+            string id = await _module.InvokeAsync<string>("timeZone");
+            if (TimeZoneInfo.TryFindSystemTimeZoneById(id, out TimeZoneInfo? zone))
+            {
+                _zone = zone;
+                StateHasChanged();
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            await _module.DisposeAsync();
+        }
+    }
+}
+```
+
+- The provider only re-renders after the first interactive render; it needs an interactive render mode.
+
 ## Data annotations localization
 
 | Host | How |
@@ -384,6 +443,7 @@ await host.RunAsync();
 | Culture set only through `DefaultThreadCurrentCulture` in WebAssembly | set both culture properties to the same culture |
 | `InvariantGlobalization=true` plus a language picker | keep ICU data (`BlazorWebAssemblyLoadAllGlobalizationData`) |
 | Concatenating translated fragments or HTML in `.resx` values | one key with placeholders, text only |
+| `TimeZoneInfo.Local` or `DateTime.Now` used for display on the server | browser zone from a provider component; UTC until known |
 
 ## Sources
 
@@ -393,5 +453,7 @@ await host.RunAsync();
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/globalization-localization?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/dotnet/core/runtime-config/globalization
+- https://learn.microsoft.com/en-us/dotnet/api/system.timezoneinfo.findsystemtimezonebyid
+- https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/resolvedOptions
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

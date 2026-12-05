@@ -12,6 +12,7 @@ Applies to: .NET 8–10 (Blazor Web App); `[PersistentState]` and circuit persis
 - [Manual PersistentComponentState](#manual-persistentcomponentstate)
 - [Circuit state persistence and pause/resume](#circuit-state-persistence-and-pauseresume)
 - [State containers and cascading state](#state-containers-and-cascading-state)
+- [Live updates and polling](#live-updates-and-polling)
 - [Browser storage](#browser-storage)
 - [Service lifetimes and scope](#service-lifetimes-and-scope)
 - [OwningComponentBase](#owningcomponentbase)
@@ -265,6 +266,61 @@ standalone WebAssembly.
 - Root-level `CascadingValueSource<T>` with `NotifyChangedAsync()` gives the same effect without injecting the service
   everywhere; subscribers must be interactive. Prefer granular objects; any change rerenders all subscribers.
 
+## Live updates and polling
+
+A screen that follows changing data is easier to keep correct when one service owns the refresh, rather than timers in
+each component.
+
+- Prefer push (server-sent events, SignalR). When the stream drops, reconnect with backoff, and poll meanwhile if the
+  data must stay fresh.
+- Stop polling while the tab is hidden (Page Visibility API: a JS module listens for `visibilitychange` and calls a
+  `[JSInvokable]` method), and read once when the tab becomes visible again.
+- If the backend can write trailing data after a terminal status, read once more after it.
+- Take time from an injected `TimeProvider` (`new PeriodicTimer(interval, timeProvider)`, `.NET 8+`), so tests drive it
+  with `FakeTimeProvider.Advance` instead of waiting.
+- Update the UI from the service callback with `InvokeAsync(StateHasChanged)`; dispose the timer, the stream and the
+  subscription with the component.
+
+```csharp
+public sealed class OrderFeed(IOrderApi api, TimeProvider timeProvider) : IAsyncDisposable
+{
+    private readonly CancellationTokenSource _stop = new();
+
+    public event Func<OrderStatus, Task>? Changed;
+
+    public async Task PollAsync(Guid orderId, TimeSpan interval, CancellationToken cancellationToken = default)
+    {
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, cancellationToken);
+        using PeriodicTimer timer = new(interval, timeProvider);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(linked.Token))
+            {
+                OrderStatus status = await api.GetStatusAsync(orderId, linked.Token);
+                if (Changed is { } changed)
+                {
+                    // Await every subscriber, not only the last one a multicast delegate would return.
+                    foreach (Func<OrderStatus, Task> handler in changed.GetInvocationList().Cast<Func<OrderStatus, Task>>())
+                    {
+                        await handler(status);
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (linked.IsCancellationRequested)
+        {
+            // Disposed or cancelled by the caller: stop quietly.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        _stop.Dispose();
+    }
+}
+```
+
 ## Browser storage
 
 `ProtectedLocalStorage` and `ProtectedSessionStorage` encrypt values with ASP.NET Core Data Protection before writing
@@ -374,5 +430,8 @@ A DI scope tied to the **component** rather than the circuit: `@inherits OwningC
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/fundamentals/dependency-injection?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/components/prerender?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0
+- https://learn.microsoft.com/en-us/dotnet/api/system.threading.periodictimer.-ctor
+- https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.time.testing.faketimeprovider
+- https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

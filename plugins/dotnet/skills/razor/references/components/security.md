@@ -9,9 +9,11 @@ Applies to: .NET 8–10 (Blazor Web App); version tags where newer.
 - [Trust models](#trust-models)
 - [Authentication state](#authentication-state)
 - [Authorizing UI and pages](#authorizing-ui-and-pages)
+- [Permission-gated navigation](#permission-gated-navigation)
 - [Static SSR limits](#static-ssr-limits)
 - [WebAssembly and Auto authentication state](#webassembly-and-auto-authentication-state)
 - [OIDC and Entra patterns](#oidc-and-entra-patterns)
+- [Hardening the BFF forwarder](#hardening-the-bff-forwarder)
 - [Revalidation and session lifetime](#revalidation-and-session-lifetime)
 - [Antiforgery](#antiforgery)
 - [XSS and raw markup](#xss-and-raw-markup)
@@ -102,6 +104,17 @@ AuthorizationResult result = await AuthorizationService.AuthorizeAsync(user, "co
 bool allowed = result.Succeeded || user.IsInRole("Admin");
 ```
 
+## Permission-gated navigation
+
+- A nav entry, button or command shown only with a permission **hides a link**; it protects nothing. The page checks the
+  permission itself (`[Authorize(Policy = ...)]` or a check in `OnInitializedAsync`) and the API checks it again.
+- Fail closed: while the permission is still being looked up, when permissions cannot be determined, and after a
+  failed lookup, the gated entry stays hidden.
+- Cache a user's permissions per authentication state: load once, look up again when `AuthenticationStateChanged` fires,
+  and never cache a failed lookup.
+- Bound the lookup with a timeout and cancel its token (`CancellationTokenSource.CancelAfter`), so a backend that never
+  answers cannot hold up a prerendered or server-rendered page; a timed-out lookup counts as failed.
+
 ## Static SSR limits
 
 - During static SSR the ASP.NET Core pipeline authorizes the request and no component renders, so router `NotAuthorized`
@@ -157,6 +170,23 @@ Recommended shape for Blazor Web Apps with Interactive Auto: **backend-for-front
 - `.NET 10`: ASP.NET Core Identity supports passkeys (WebAuthn) and the Blazor Web App template includes passkey
   management and login.
 
+## Hardening the BFF forwarder
+
+When the browser calls APIs through the host (YARP or a hand-written proxy) and the host attaches the user's token:
+
+- Tokens stay on the server; the browser never sees one. Forward only to registered APIs, only below each API's base
+  address, and only for a signed-in user.
+- Require an anti-forgery header on forwarded calls (a custom request header the browser sends from script), so a
+  cross-site form post cannot ride the auth cookie.
+- Forward an allow-list of request headers (content type and length, `Accept`, conditional and cache headers,
+  `Last-Event-ID`, W3C `traceparent`/`tracestate`). Never forward `Cookie`, `Authorization` or other headers that say
+  who calls; the forwarder sets `Authorization` itself.
+- With more than one downstream API, request a token per API (its own scopes or resource), so no API receives a token
+  that another API accepts only because it came from the same sign-in.
+- Sign-out ends everything the sign-in opened: revoke the refresh token where the identity provider supports it, and end
+  streams or circuits still carrying the old identity (a revalidating `AuthenticationStateProvider` notices it).
+- Follow only local `returnUrl` values after sign-in ([XSS and raw markup](#xss-and-raw-markup)).
+
 ## Revalidation and session lifetime
 
 - `RevalidatingServerAuthenticationStateProvider` revalidates every 30 minutes by default; override
@@ -164,6 +194,11 @@ Recommended shape for Blazor Web Apps with Interactive Auto: **backend-for-front
   The cookie itself is checked by the Identity security stamp validator; `UserManager<TUser>.UpdateSecurityStampAsync`
   invalidates existing cookies the next time they are checked.
 - A long-lived circuit keeps its original principal until revalidation or reconnect; plan revocation accordingly.
+- Give a sign-in an absolute maximum lifetime that activity does not extend (sliding expiration alone keeps an active
+  session alive forever): set `CookieAuthenticationOptions.ExpireTimeSpan` with `SlidingExpiration` and also cap it,
+  for example by storing the original sign-in time (a claim or an `AuthenticationProperties.Items` entry) at sign-in and
+  rejecting the cookie in `OnValidatePrincipal` once it is older than the maximum. Do not use `IssuedUtc`: sliding
+  renewal resets it.
 
 ## Antiforgery
 
@@ -245,6 +280,8 @@ Blazor blocks iframe embedding automatically when compression is configured (`fr
 - Singleton services holding user state; `static` fields.
 - Serializing all claims to the client without need.
 - Treating `MarkupString` as safe.
+- Hiding a nav link and treating that as authorization; showing gated entries while the permission lookup is pending.
+- A forwarder that passes the browser's `Cookie` or `Authorization` header on to the API.
 
 ## Sources
 
@@ -255,6 +292,8 @@ Blazor blocks iframe embedding automatically when compression is configured (`fr
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/fundamentals/signalr?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/fundamentals/dependency-injection?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0
+- https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0
+- https://github.com/dotnet/yarp
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-9.0
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

@@ -75,7 +75,7 @@ Blazor). Load reference files on demand; never load a whole folder.
 | Choosing between options: render mode; Razor Pages, MVC or Blazor; component, partial, view component or tag helper; state persistence approach | [decision-guides.md](references/decision-guides.md) |
 | Migrating: Blazor Server (`_Host`) or hosted WebAssembly to a Blazor Web App, MVC views to Razor Pages, older Blazor to .NET 10 | [migration.md](references/migration.md) |
 | Accessible markup and components: labels, ARIA, focus on navigation, keyboard handling, accessible forms | [accessibility.md](references/accessibility.md) |
-| Localizing pages and components: localizers, resource files, request culture, culture in Server vs WebAssembly | [localization.md](references/localization.md) |
+| Localizing pages and components: localizers, resource files, request culture, culture in Server vs WebAssembly, showing times in the browser's time zone | [localization.md](references/localization.md) |
 | Security review of Razor Pages, MVC views or Blazor against the OWASP Top 10 | [security-owasp.md](references/security-owasp.md) |
 | Setting up tests: bUnit project, Playwright end-to-end, WebApplicationFactory for pages | [testing-recipes.md](references/testing-recipes.md) |
 
@@ -118,15 +118,15 @@ Starter components; each ends in `.template`, so copy it, drop the suffix and re
 | Component anatomy, code-behind, parameters, child content, cascading values, generic components, `@key`, `@ref`, Razor class libraries | [fundamentals.md](references/components/fundamentals.md) |
 | Lifecycle methods, rendering rules, StateHasChanged, ShouldRender, disposal, threading | [lifecycle-and-rendering.md](references/components/lifecycle-and-rendering.md) |
 | Blazor Web App setup, static SSR, interactive Server, WebAssembly and Auto, prerendering, streaming rendering, enhanced navigation | [render-modes-and-hosting.md](references/components/render-modes-and-hosting.md) |
-| Persistent component state, circuit state, state containers, browser storage, service lifetimes | [state-and-persistence.md](references/components/state-and-persistence.md) |
+| Persistent component state, circuit state, state containers, live updates and polling, browser storage, service lifetimes | [state-and-persistence.md](references/components/state-and-persistence.md) |
 | `@bind`, events, EditForm, input components, validation, static-SSR forms | [forms-binding-validation.md](references/components/forms-binding-validation.md) |
 | Routes, parameters and constraints, query strings, NavigationManager, NavLink, Router, not-found pages | [routing-navigation.md](references/components/routing-navigation.md) |
 | IJSRuntime, JS modules, object references, calling .NET from JavaScript, JSImport and JSExport | [js-interop.md](references/components/js-interop.md) |
-| Authentication state, AuthorizeView, `[Authorize]`, server vs WebAssembly security, XSS | [security.md](references/components/security.md) |
+| Authentication state, AuthorizeView, `[Authorize]`, permission-gated navigation, BFF forwarder hardening, server vs WebAssembly security, XSS | [security.md](references/components/security.md) |
 | Rendering performance, Virtualize, QuickGrid, event throttling, WebAssembly download size | [performance.md](references/components/performance.md) |
 | WebAssembly AOT compilation, trimming, AOT limits for Server, Pages and MVC | [webassembly-aot-trimming.md](references/components/webassembly-aot-trimming.md) |
-| Layouts, CSS isolation, static assets, HeadContent, PageTitle, sections | [layouts-styling-assets.md](references/components/layouts-styling-assets.md) |
-| ErrorBoundary, unhandled errors, reconnection UI, logging, metrics, tracing | [errors-diagnostics.md](references/components/errors-diagnostics.md) |
+| Layouts, CSS isolation, static assets, HeadContent, PageTitle, sections; theming contract of a component library; visual defaults (surfaces, series versus status colors, tabular numbers, spacing) | [layouts-styling-assets.md](references/components/layouts-styling-assets.md) |
+| ErrorBoundary, page states (loading, empty, error, forbidden, not found), unhandled errors, reconnection UI, logging, metrics, tracing | [errors-diagnostics.md](references/components/errors-diagnostics.md) |
 | Component unit tests, end-to-end tests | [testing.md](references/components/testing.md) |
 
 ## Worked examples

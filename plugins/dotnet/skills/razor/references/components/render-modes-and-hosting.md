@@ -78,6 +78,11 @@ app.Run();
 - A component under the server project never runs in WebAssembly; a component under `.Client` can run in both.
 - Services injected by components that prerender on the server must be registered on the server **and** in `.Client`.
   Abstract the data access behind an interface with a server and a client implementation.
+- Put that interface, and any type both halves share (endpoint paths, option keys), in `.Client` (which the server
+  already references) or, when other projects need them too, in a separate shared library both reference.
+- Nothing `.Client` reaches may take the ASP.NET Core shared framework: no `FrameworkReference` to
+  `Microsoft.AspNetCore.App`, no `Microsoft.NET.Sdk.Web`, and no package or project reference that brings it, directly or
+  transitively. Server-only code (authentication handlers, proxies, data access) lives in a server library.
 - Root component `App.razor` cannot itself be interactive. Place the mode on `Routes` and `HeadOutlet` for global
   interactivity.
 

@@ -13,6 +13,8 @@ Applies to: .NET 8–10 (Blazor Web App); `.NET 9` and `.NET 10` changes tagged.
 - [Static assets](#static-assets)
 - [Fingerprinting, ImportMap and preloading](#fingerprinting-importmap-and-preloading)
 - [Component library assets](#component-library-assets)
+- [Theming contract of a component library](#theming-contract-of-a-component-library)
+- [Visual defaults for data-dense UI](#visual-defaults-for-data-dense-ui)
 - [Pitfalls](#pitfalls)
 - [Sources](#sources)
 
@@ -232,7 +234,45 @@ Standalone WebAssembly (`.NET 10`) opt-in:
 - Library scripts load with `<script src="_content/Lib/lib.js"></script>` or as isolated modules
   (`./_content/Lib/Component.razor.js`).
 - Prefer isolated CSS (bundled automatically) and JS modules over global assets.
+- A host links a library's global stylesheet **after** the UI framework's stylesheet, so the library's rules win ties.
+  To override a framework rule, repeat its selector with one more class rather than `!important` or relying on file
+  order.
 - More on libraries: [fundamentals.md](fundamentals.md).
+
+## Theming contract of a component library
+
+When a feature library must take on each host's theme (rather than ship its own, as a component library may), it
+carries no theme of its own; the host (or its shell) supplies one.
+
+- No hexadecimal or named colors, no `rgb()`/`hsl()` literals, no font families other than the generic ones
+  (`monospace`, `system-ui`), no `@font-face` and no font files in the library. `inherit`, `currentColor` and
+  `transparent` are fine.
+- Take the look only from the UI framework's color and typography parameters (for example a `Color` or `Typo`
+  enumeration) and from CSS custom properties.
+- Every custom property the library reads has a neutral fallback, so a host that sets none still renders:
+
+```css
+.order-id { font-family: var(--contoso-font-mono, ui-monospace, monospace); }
+.status-danger { color: var(--contoso-color-danger, currentColor); }
+```
+
+- Document the custom properties as the library's theming contract (name, purpose, fallback); the host's theme sets
+  them. Building a theme object, choosing a palette or loading fonts belongs to the host.
+- Consider a test that scans the library's `.razor`, `.razor.css`, `.css` and `.cs` files for color literals,
+  `@font-face` and font files, so a hard-coded color fails the build instead of a later host.
+
+## Visual defaults for data-dense UI
+
+Defaults for operational screens (tables, dashboards, detail panels); the project's design system overrides them.
+
+- **Surfaces.** Pick one way to separate cards, panels and tables and use it everywhere; hairline borders suit dense
+  tables. Keep stronger elevation for transient overlays (dialog, snackbar, menu).
+- **Series and status colors.** When the app charts data, keep series colors distinct from status colors, so a series is
+  never read as a status. A series drawn in a low-contrast color gets a direct text label.
+- **Numbers.** `font-variant-numeric: tabular-nums` where digits must align (table columns) or update in place
+  (counters, timers); leave other numbers proportional.
+- **Spacing.** Hand-written CSS uses the framework's spacing scale or tokens, not ad-hoc pixel values.
+- Contrast and status rules: [../accessibility.md](../accessibility.md).
 
 ## Pitfalls
 
@@ -242,6 +282,8 @@ Standalone WebAssembly (`.NET 10`) opt-in:
 - Missing `@Assets[...]` on Web App (`.NET 9+`) stylesheets, losing fingerprinting.
 - `HeadOutlet` without the matching render mode in a globally interactive app.
 - Strict CSP without a nonce while using `<ImportMap />`.
+- A component library that hard-codes colors or fonts, so a host theme cannot restyle it.
+- `!important` to beat a framework rule instead of a selector with one more class.
 
 ## Sources
 
@@ -252,5 +294,8 @@ Standalone WebAssembly (`.NET 10`) opt-in:
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/components/sections?view=aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0
 - https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-9.0
+- https://learn.microsoft.com/en-us/aspnet/core/blazor/components/class-libraries?view=aspnetcore-10.0
+- https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-variant-numeric
+- https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascading_variables/Using_custom_properties
 
 Verified against ASP.NET Core 10.0 documentation (.NET SDK 10.0.100) on 2026-12-02.

@@ -365,6 +365,14 @@ public sealed class AccessibilityTests : AppPageTest
 - Scan after the page is interactive and settled; test each state (errors shown, dialog open, dark theme).
 - A clean axe run is not WCAG conformance ([accessibility.md](accessibility.md)); the focus test verifies
   `FocusOnNavigate` in your hosting mode.
+- Run the axe scan at a 320 CSS px width (reflow) and a desktop width, in each theme the app ships
+  (`Page.SetViewportSizeAsync`, `Page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark })` or the app's own theme
+  switch). Contrast and reflow failures often appear in only one combination.
+- Add keyboard-only flow tests for the main tasks: reach and operate each control with `Keyboard.PressAsync("Tab")`,
+  `Enter`, `Space`, arrows and `Escape`, asserting focus with `ToBeFocusedAsync`, including confirm dialogs and hover
+  previews that must also open on focus.
+- Use each layer for what it catches: bUnit for component logic (against a fake API client), host tests for wiring
+  (routes, options, sign-in), browser tests for scripts, focus, live updates and accessibility.
 
 ## f. CI notes
 
@@ -394,6 +402,7 @@ public sealed class AccessibilityTests : AppPageTest
 - https://playwright.dev/dotnet/docs/ci
 - https://playwright.dev/dotnet/docs/aria-snapshots
 - https://playwright.dev/dotnet/docs/api/class-locatorassertions
+- https://playwright.dev/dotnet/docs/emulation
 - https://www.nuget.org/packages/Deque.AxeCore.Playwright
 - https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.mvc.testing.webapplicationfactory-1.usekestrel?view=aspnetcore-10.0
 

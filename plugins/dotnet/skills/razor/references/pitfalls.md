@@ -152,6 +152,8 @@ index. Obsolete and removed APIs are in [deprecations.md](deprecations.md).
 | `[Authorize]` on a child component (ignored) or router `NotAuthorized` content in static SSR (never shown) | Use `AuthorizeView`, or authorize with middleware, endpoint metadata and the service layer | [security.md](components/security.md#static-ssr-limits) |
 | Serializing all claims to WebAssembly for convenience | Send only the claims the client needs (`SerializeAllClaims` is opt-in, `.NET 9+`) | [security.md](components/security.md#webassembly-and-auto-authentication-state) |
 | MVC POST actions without `[ValidateAntiForgeryToken]` or a global auto-validate filter | Razor Pages validate automatically; add the filter for MVC. For OWASP-level review see [security-owasp.md](security-owasp.md) | [model-binding-forms-validation.md](pages-and-views/model-binding-forms-validation.md#antiforgery) |
+| A permission-gated nav link treated as access control, or shown while the permission lookup is pending | Hiding a link protects nothing: the page and the API check the permission; keep gated entries hidden until the lookup succeeds | [security.md](components/security.md#permission-gated-navigation) |
+| A BFF forwarder that passes the browser's `Cookie` or `Authorization` header to the API | Forward an allow-list of headers and let the forwarder set `Authorization` | [security.md](components/security.md#hardening-the-bff-forwarder) |
 
 ## Performance
 
@@ -195,6 +197,8 @@ index. Obsolete and removed APIs are in [deprecations.md](deprecations.md).
 | `::deep` on a component with no wrapper element | Add a root element to scope from: `.wrapper ::deep h3 { }` | [layouts-styling-assets.md](components/layouts-styling-assets.md#css-isolation) |
 | Scoped stylesheet bundle (`{Assembly}.styles.css`) not linked in the root component | Link it, using `@Assets["{Assembly}.styles.css"]` in a Web App (`.NET 9+`) | [layouts-styling-assets.md](components/layouts-styling-assets.md#fingerprinting-importmap-and-preloading) |
 | Hard-coded asset URLs after switching to `MapStaticAssets` (`.NET 9+`): stale or missing fingerprinted files | Use `@Assets["..."]` in components and the link and script tag helpers in pages | [layouts-styling-assets.md](components/layouts-styling-assets.md#fingerprinting-importmap-and-preloading) |
+| Status shown by color alone, or white text assumed readable on every status fill | Add a second cue (a text label preferred); measure each role's contrast text on its fill; never draw text in a status color below 4.5:1 | [accessibility.md](accessibility.md#color-contrast-and-css-isolation) |
+| A component library that hard-codes colors or fonts | Take the look from the framework's parameters and CSS custom properties with neutral fallbacks | [layouts-styling-assets.md](components/layouts-styling-assets.md#theming-contract-of-a-component-library) |
 
 ## Sources
 

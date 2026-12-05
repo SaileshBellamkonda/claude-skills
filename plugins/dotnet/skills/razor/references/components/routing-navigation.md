@@ -134,6 +134,10 @@ versions needed public properties on routable components):
   - interactive: `AdditionalAssemblies="[typeof(Client._Imports).Assembly]"` on `Router` (not needed when `Routes` lives in
     `.Client`).
 - Use `[ExcludeFromInteractiveRouting]` (`.NET 9`) for pages that must be static in an interactive app.
+- The router routes **every** `@page` component in every assembly it is given. A host cannot add a library and leave
+  some of its pages out, so put an opt-in feature (an admin area, an approvals inbox) in its own assembly that a host
+  adds to `AddAdditionalAssemblies` and `AdditionalAssemblies` only when it wants that feature; the base library never
+  references it.
 
 ## NavigationManager
 

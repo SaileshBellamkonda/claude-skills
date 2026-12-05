@@ -10,6 +10,7 @@ Applies to: .NET 8–10 (Blazor Web App); `.NET 10` items tagged.
 - [Error UI and detailed errors](#error-ui-and-detailed-errors)
 - [ErrorBoundary](#errorboundary)
 - [Global error handling](#global-error-handling)
+- [Page states](#page-states)
 - [Logging in components](#logging-in-components)
 - [Reconnection UI](#reconnection-ui)
 - [Circuit retention options](#circuit-retention-options)
@@ -150,6 +151,66 @@ static SSR):
 
 Children take it as `[CascadingParameter] ProcessError? ProcessError` and call `ProcessError?.LogError(ex)` inside
 `catch`. Prefer framework logging plus an APM (for example Application Insights) over console-only logs.
+
+## Page states
+
+Data pages usually need loading, empty, error and ready states, plus sign-in required, forbidden and not found where they
+apply. Render them through one shared component, so each page handles the same cases the same way instead of an ad-hoc
+`if (_items is null)`.
+
+| State | Shows |
+|---|---|
+| Loading | a placeholder or progress indicator, announced politely ([../accessibility.md](../accessibility.md)) |
+| Empty | what would be here and how to create the first item |
+| Error | a short message (never raw exception text in production) and a Retry action |
+| Sign-in required | a sign-in action that returns to this page (local `returnUrl` only) |
+| Forbidden | that the user lacks access; no data, no retry |
+| Not found | that the item does not exist; a link back to the list |
+| Ready | the content |
+
+```razor
+@* PageStateView.razor: the live region stays in the page and only its text changes, so screen readers announce it *@
+<div role="status" class="visually-hidden">@(State == PageState.Loading ? "Loading" : null)</div>
+
+@switch (State)
+{
+    case PageState.Loading:
+        <p aria-hidden="true">Loading…</p>
+        break;
+    case PageState.Empty:
+        @Empty
+        break;
+    case PageState.Error:
+        <p role="alert">@ErrorMessage</p>
+        <button type="button" @onclick="OnRetry">Retry</button>
+        break;
+    case PageState.SignInRequired:
+        @SignIn
+        break;
+    case PageState.Forbidden:
+        <p>You do not have access to this page.</p>
+        break;
+    case PageState.NotFound:
+        <p>Not found.</p>
+        break;
+    default:
+        @ChildContent
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public PageState State { get; set; }
+    [Parameter] public string? ErrorMessage { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public RenderFragment? Empty { get; set; }
+    [Parameter] public RenderFragment? SignIn { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}
+```
+
+- Map API outcomes to states once (401 to sign-in required, 403 to forbidden, 404 to not found, and whatever the API
+  returns for a disabled feature), not in each page.
+- An `ErrorBoundary` is still needed around the page for exceptions thrown while rendering.
 
 ## Logging in components
 

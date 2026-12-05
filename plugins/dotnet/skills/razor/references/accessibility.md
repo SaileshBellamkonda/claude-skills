@@ -34,9 +34,11 @@ Applies to: ASP.NET Core 8–10; WCAG 2.2 Level AA
 |---|---|
 | 1.1.1 Non-text content (A) | `alt` on every `<img>`; empty `alt=""` for decoration |
 | 1.3.1 Info and relationships (A) | headings, lists, `<th scope>`, `<label for>`, landmarks |
-| 1.4.3 Contrast minimum (AA) | 4.5:1 text, 3:1 large text; check themes and CSS isolation files |
+| 1.4.1 Use of color (A) | status, validity and selection carry a second cue besides color (a text label preferred, or an icon or pattern) |
+| 1.4.3 Contrast minimum (AA) | 4.5:1 text, 3:1 large text; check themes and CSS isolation files; a muted (3:1) gray is for large text and icons, never body copy |
 | 1.4.10 Reflow (AA) | no horizontal scroll at 320 CSS px; avoid fixed widths |
 | 1.4.11 Non-text contrast (AA) | 3:1 for input borders, focus rings, icons that carry meaning |
+| 1.4.13 Content on hover or focus (AA) | a tooltip or preview can be dismissed without moving pointer or focus (Escape is the usual way), stays while the pointer is over it, and stays until hover or focus leaves, it is dismissed or it is no longer valid |
 | 2.1.1 / 2.1.2 Keyboard, no trap (A) | native controls; `<dialog>` for modals; no click-only `div` |
 | 2.4.1 Bypass blocks (A) | skip link before navigation |
 | 2.4.2 Page titled (A) | `PageTitle` per Blazor page; `ViewData["Title"]` per Razor page |
@@ -181,6 +183,7 @@ the `release/10.0` branch); a value you supply wins. They do **not** link the me
 | Route change (Razor Pages, MVC) | full page load resets focus; keep the skip link and a single `<h1>` |
 | Invalid interactive submit | `ElementReference.FocusAsync()` on the summary wrapper |
 | Dialog open / close | `<dialog>.showModal()` moves focus in and restores it on close |
+| Popover, menu or command palette closes | return focus to the control that opened it (store an `ElementReference` and call `FocusAsync`); `<dialog>` does this for you, custom overlays do not |
 | Content removed under focus | move focus to a logical neighbor (the heading or the next control) |
 
 ```razor
@@ -229,6 +232,11 @@ the `release/10.0` branch); a value you supply wins. They do **not** link the me
   and state attributes.
 - `@onkeydown` receives `KeyboardEventArgs` (`Key`, `Code`, `CtrlKey`, `ShiftKey`). Handle `Enter` and `" "` (Space)
   for custom buttons; handle `Escape` for dismissable popups.
+- Hover previews: close on `Escape` and stay open while the pointer is over the preview itself (WCAG 1.4.13). Open them
+  on `@onfocusin` as well as `@onmouseenter`: a preview that only appears on hover is unreachable by keyboard (2.1.1).
+- Custom interactive shapes (graph nodes, map pins, chart points) must be keyboard-operable, each with a name that states
+  what it is and its state; native `<button>`s positioned over the drawing are the simplest way. Hide the drawing
+  (`aria-hidden="true"`) only when the buttons or a text alternative convey everything it shows, connections included.
 - `@onkeydown:preventDefault` is evaluated before the handler runs and applies to every key, including Tab; it cannot be
   made conditional on the key from inside a Blazor handler. Do not use it on focusable containers.
 - Keyboard events on Interactive Server cross the network for each key; do not bind `@onkeydown` or `@oninput` on
@@ -309,7 +317,13 @@ Use the native `<dialog>` element with `showModal()` (JS interop; there is no Ra
 
 - Verify contrast on the final computed colors, including `invalid`, `disabled`, hover, focus and dark-theme states.
   Disabled controls are exempt; their text must still be legible where it conveys information.
-- Never use color alone for state: pair the red `invalid` border with an icon or text.
+- Never use color alone for state: pair a status color (the red `invalid` border, a green "succeeded" chip) with a
+  second cue, preferably a text label (an icon or pattern also works). Light, saturated yellows and oranges often fall
+  below 3:1 on a light surface; darken them, or let the label carry the meaning.
+- Check every color role as a pair: the role's contrast text on the role's fill, and on its hover and pressed shades. Do
+  not assume white or black text works; a mid-green fill often needs dark text even in a light theme.
+- Outlined and text variants draw the label in the status color itself, against the page surface. If that color is
+  below 4.5:1 on the page, do not use it for text: use it as a fill with measured contrast text, or use a neutral outline.
 - CSS isolation (`Component.razor.css`) scopes selectors with a generated attribute: a focus style declared in one
   isolated file does not reach child components. Put global focus, `visually-hidden` and skip-link rules in `wwwroot/app.css`
   or use `::deep` deliberately ([components/layouts-styling-assets.md](components/layouts-styling-assets.md)).
@@ -354,6 +368,8 @@ Use the native `<dialog>` element with `showModal()` (JS interop; there is no Ra
 | Pitfall | Fix |
 |---|---|
 | `<div @onclick>` as a button | `<button type="button">` |
+| Status shown by color alone, or white text assumed readable on every fill | icon plus label; measure each role's contrast text on its fill and hover shade |
+| Preview that opens on hover only | also open on focus, close on Escape |
 | Placeholder as the only label | real `<label>` |
 | `ValidationMessage` not linked to the input | `aria-describedby` plus `id` on the message |
 | `role="alert"` on `ValidationSummary` | wrap it in a `div` with the role |
@@ -375,6 +391,11 @@ Use the native `<dialog>` element with `showModal()` (JS interop; there is no Ra
 - https://learn.microsoft.com/en-us/aspnet/core/blazor/fundamentals/navigation?view=aspnetcore-10.0
 - https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/
 - https://www.w3.org/TR/WCAG22/
+- https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html
+- https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html
+- https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html
+- https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html
+- https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html
 - https://www.w3.org/WAI/ARIA/apg/
 - https://playwright.dev/dotnet/docs/api/class-locatorassertions
 - https://www.nuget.org/packages/Deque.AxeCore.Playwright

@@ -103,6 +103,10 @@ are many files, so split the work around the approval:
 4. **After approval.** Scaffold (step 3), write the research notes from the saved summaries, record the request and
    decisions, then expand the outline into files (steps 9 to 13). The plan-mode file is an ephemeral record: do not link
    to it from the plan set.
+5. **Afterwards.** Once the plan-mode file has been executed, or its content has moved into the plan set (its
+   successor), it is obsolete: offer to delete it and do so only with the owner's word (its folder is managed by the
+   harness and set in its settings; never hard-code a path). The plan-set folder stays until its tracker marks every
+   group done. Never keep the same content in both, and never copy one into the other.
 
 ## Small-change mode
 

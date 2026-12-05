@@ -1,7 +1,7 @@
 # Coordinator loop
 
 The plan-execute loop one step at a time: what to read, run and check at resume, dispatch, collect, verify, commit,
-tick, merge, wave close and session end, and which tool answers which question so the coordinator's context stays small.
+tick, merge, wave close, plan close and session end, and which tool answers which question so the coordinator's context stays small.
 
 Applies to: Claude Code 2.1+ plan sets (plan.py 1.0.0)
 
@@ -15,6 +15,7 @@ Applies to: Claude Code 2.1+ plan sets (plan.py 1.0.0)
 - [Tick checklist](#tick-checklist)
 - [Group-end checklist](#group-end-checklist)
 - [Wave-close checklist](#wave-close-checklist)
+- [Plan-close checklist](#plan-close-checklist)
 - [Session-end checklist](#session-end-checklist)
 - [Loop performance notes](#loop-performance-notes)
 - [Sources](#sources)
@@ -106,6 +107,19 @@ file. Run the loop per ready task, not per plan: several lanes are at different 
 2. Red: file coordinator-group tasks (through the plan-create skill when installed, otherwise ask the owner to amend),
    fix first, re-run. Green: `validate --write`, `status` for WIP warnings, log entry.
 3. Only then dispatch picks of a higher Wave, even those `ready` already lists.
+
+## Plan-close checklist
+
+After the last wave closes:
+
+1. `status` shows every group `done` or dropped and `validate` is clean; the last log entry records the final gate
+   result and the merged shas.
+2. A built-in plan-mode file that this plan set grew out of is now a duplicate of it. Offer to delete it; delete only
+   with the owner's word, because it sits in a folder the harness manages (its location is a setting, so do not
+   assume one).
+3. The plan set itself stays until its tracker marks every group done; after that, retiring or archiving it is the
+   owner's call. Never copy its content back into a plan-mode file or into the repository.
+4. No lane worktree or `track/worktree/<lane>` branch is left; queue any cleanup the harness denied for the owner.
 
 ## Session-end checklist
 

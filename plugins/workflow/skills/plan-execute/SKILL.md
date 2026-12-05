@@ -116,7 +116,7 @@ under Scripts. Write the marks `~` and `!` quoted (`--mark '~'`): an unquoted `~
 
 | Load when the task involves | File |
 |---|---|
-| The loop step by step, checklists per step, when a session ends | [coordinator-loop.md](references/coordinator-loop.md) |
+| The loop step by step, checklists per step, closing a finished plan, when a session ends | [coordinator-loop.md](references/coordinator-loop.md) |
 | Worktrees, `track/worktree/<lane>`, stacked lanes, Base SHA, lane cap, absent plan files | [dispatch-and-lanes.md](references/dispatch-and-lanes.md) |
 | The gate, strict or relaxed start, WIP limit, wave-close build, flaky triage, `[~]` rules | [verification-and-gates.md](references/verification-and-gates.md) |
 | Per-task commits, staging, rebase-forward, shared files, ff-only merges, no push | [commits-and-merges.md](references/commits-and-merges.md) |

@@ -135,7 +135,7 @@ built by `node` in a target, its output embedded, and an extension method that s
 	<SpaRoot>app\</SpaRoot>
 	<!-- Keep node_modules and the build output out of every default item glob (evaluation reads the folder tree). -->
 	<DefaultItemExcludes>$(DefaultItemExcludes);$(SpaRoot)node_modules\**;$(SpaRoot)dist\**</DefaultItemExcludes>
-	<GenerateEmbeddedFilesManifest Condition=" '$(Configuration)' == 'Release' And '$(BuildSpa)' != 'false' ">true</GenerateEmbeddedFilesManifest>
+	<GenerateEmbeddedFilesManifest Condition=" $(Configuration.StartsWith('Release')) And '$(BuildSpa)' != 'false' ">true</GenerateEmbeddedFilesManifest>
 </PropertyGroup>
 
 <ItemGroup>
@@ -151,7 +151,7 @@ built by `node` in a target, its output embedded, and an extension method that s
 </ItemGroup>
 
 <!-- BeforeBuild, not CoreCompile: embedded resources are gathered before CoreCompile, and two targets hooked to the same point have no order. -->
-<Target Name="BuildAndEmbedSpa" BeforeTargets="BeforeBuild" Condition=" '$(Configuration)' == 'Release' And '$(BuildSpa)' != 'false' ">
+<Target Name="BuildAndEmbedSpa" BeforeTargets="BeforeBuild" Condition=" $(Configuration.StartsWith('Release')) And '$(BuildSpa)' != 'false' ">
 	<Exec Command="node --version" ContinueOnError="true">
 		<Output TaskParameter="ExitCode" PropertyName="_NodeExitCode" />
 	</Exec>

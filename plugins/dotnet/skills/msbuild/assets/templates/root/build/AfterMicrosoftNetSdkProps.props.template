@@ -43,7 +43,7 @@
 		publish) keeps the SDK default; a project that must keep its packages beside it (a plugin with EnableDynamicLoading,
 		anything that loads assemblies from its output folder by path) sets CopyLocalLockFileAssemblies to true with a reason comment. Run dotnet clean once after switching an existing tree.
 	-->
-	<PropertyGroup Label="Local package resolution" Condition=" '$(Configuration)' != 'Release' ">
+	<PropertyGroup Label="Local package resolution" Condition=" !$(Configuration.StartsWith('Release')) ">
 		<CopyLocalLockFileAssemblies Condition=" '$(CopyLocalLockFileAssemblies)' == '' ">false</CopyLocalLockFileAssemblies>
 		<GenerateRuntimeConfigDevFile Condition=" '$(GenerateRuntimeConfigDevFile)' == '' ">true</GenerateRuntimeConfigDevFile>
 	</PropertyGroup>

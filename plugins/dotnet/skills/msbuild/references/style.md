@@ -181,7 +181,7 @@ do not reuse an SDK property name for a different meaning; prefer the SDK's own 
 		BeforeTargets="BeforeBuild"
 		Inputs="$(MSBuildProjectFullPath);@(ClientSource)"
 		Outputs="$(IntermediateOutputPath)client.stamp"
-		Condition=" '$(Configuration)' == 'Release' And '$(BuildClient)' != 'false' ">
+		Condition=" $(Configuration.StartsWith('Release')) And '$(BuildClient)' != 'false' ">
 	<!-- tasks -->
 </Target>
 ```

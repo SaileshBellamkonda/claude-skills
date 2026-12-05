@@ -149,7 +149,7 @@ Tasks inside a target read item metadata with batching (`%(Item.Identity)`) and 
 Check that a tool exists before a long step, and fail with an actionable message:
 
 ```xml
-<Target Name="BuildSpa" BeforeTargets="BeforeBuild" Condition=" '$(Configuration)' == 'Release' And '$(BuildSpa)' != 'false' ">
+<Target Name="BuildSpa" BeforeTargets="BeforeBuild" Condition=" $(Configuration.StartsWith('Release')) And '$(BuildSpa)' != 'false' ">
 	<Exec Command="node --version" ContinueOnError="true" StandardOutputImportance="low">
 		<Output TaskParameter="ExitCode" PropertyName="_NodeExitCode" />
 	</Exec>

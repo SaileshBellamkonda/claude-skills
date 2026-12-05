@@ -124,11 +124,11 @@ reference just to get repository metadata.
 ## Package copies in local builds
 
 Every application and test project copies each package assembly it reaches into its own output folder (`CopyLocalLockFileAssemblies` defaults to `true`
-for executables, `false` for class libraries), once per project, clone and worktree. Outside `Release`, resolve them from the global packages folder instead:
+for executables, `false` for class libraries), once per project, clone and worktree. Outside the `Release*` configurations, resolve them from the global packages folder instead:
 
 ```xml
 <!-- WHY: local output probes the global packages folder (through runtimeconfig.dev.json) instead of copying every package per project. -->
-<PropertyGroup Label="Local package resolution" Condition=" '$(Configuration)' != 'Release' ">
+<PropertyGroup Label="Local package resolution" Condition=" !$(Configuration.StartsWith('Release')) ">
 	<CopyLocalLockFileAssemblies Condition=" '$(CopyLocalLockFileAssemblies)' == '' ">false</CopyLocalLockFileAssemblies>
 	<GenerateRuntimeConfigDevFile Condition=" '$(GenerateRuntimeConfigDevFile)' == '' ">true</GenerateRuntimeConfigDevFile>
 </PropertyGroup>

@@ -221,21 +221,75 @@ Testcontainers for .NET is third party and needs a Docker-compatible engine. Pac
 (`Testcontainers.Xunit` targets xUnit v2).
 
 ```csharp
+public static class ContainerEngine
+{
+    private static readonly ConcurrentDictionary<string, Lazy<Task<string?>>> s_probes = new();
+
+    // null when an engine answers; otherwise the first failed observation. Runs once per process and DOCKER_HOST.
+    public static Task<string?> ProbeAsync()
+    {
+        string key = Environment.GetEnvironmentVariable("DOCKER_HOST") ?? "(default)";
+        return s_probes.GetOrAdd(key, _ => new Lazy<Task<string?>>(ProbeCoreAsync)).Value;
+    }
+
+    private static async Task<string?> ProbeCoreAsync()
+    {
+        ProcessStartInfo info = new("docker", "info --format {{.ServerVersion}}")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        try
+        {
+            using Process process = Process.Start(info)!;
+            using CancellationTokenSource limit = new(TimeSpan.FromSeconds(10));
+            try
+            {
+                Task<string> error = process.StandardError.ReadToEndAsync(limit.Token);
+                await process.StandardOutput.ReadToEndAsync(limit.Token);
+                await process.WaitForExitAsync(limit.Token);
+                return process.ExitCode == 0 ? null : $"docker info exited with {process.ExitCode}: {(await error).Trim()}";
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                return "docker info did not answer within 10 seconds";
+            }
+        }
+        catch (Win32Exception ex)
+        {
+            return $"docker CLI not found: {ex.Message}";
+        }
+    }
+}
+
 public sealed class PostgresFixture : IAsyncLifetime
 {
-    // Pin the tag to the major version production runs.
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:15.1").Build();
+    private PostgreSqlContainer? _container;
+    private string? _skipReason;
 
-    public string ConnectionString => _container.GetConnectionString();
+    public string ConnectionString => _container!.GetConnectionString();
 
-    public ValueTask InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
-        return new ValueTask(_container.StartAsync());
+        _skipReason = await ContainerEngine.ProbeAsync();
+        if (_skipReason is null)
+        {
+            // Pin the tag to the major version production runs. Build() needs a reachable engine, so it runs after the probe.
+            _container = new PostgreSqlBuilder("postgres:15.1").Build();
+            await _container.StartAsync();   // an engine answered: a failure here is a defect and fails every test
+        }
+    }
+
+    // Assert.Skip counts only inside a test; thrown from InitializeAsync it is reported as a fixture failure.
+    public void SkipWhenNoEngine()
+    {
+        Assert.SkipWhen(_skipReason is not null, $"No container engine: {_skipReason}");
     }
 
     public ValueTask DisposeAsync()
     {
-        return _container.DisposeAsync();
+        return _container?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }
 
@@ -245,6 +299,7 @@ public sealed class OrderRepositoryTests(PostgresFixture postgres) : IClassFixtu
     [Fact]
     public async Task SaveAsync_NewOrder_CanBeReadBack()
     {
+        postgres.SkipWhenNoEngine();
         DbContextOptions<OrdersDbContext> options = new DbContextOptionsBuilder<OrdersDbContext>()
             .UseNpgsql(postgres.ConnectionString)
             .Options;
@@ -268,14 +323,31 @@ public sealed class OrderRepositoryTests(PostgresFixture postgres) : IClassFixtu
   Feed the connection string to a `WebApplicationFactory` through `ConfigureAppConfiguration` for end-to-end tests.
 - Tag these tests so the default run stays fast and offline: `dotnet test --filter-not-trait "Category=Integration"`; run
   them where a container engine exists with `--filter-trait "Category=Integration"`.
-- A workable default: probe the engine once per run before starting a container (for example, run `docker info` from the fixture). When no
-  engine answers, skip with a reason (xUnit v3 `Assert.Skip("No container engine")`). When an engine answers but the
-  container fails to start, fail: that is a real defect, not a missing prerequisite. In CI, run `docker info` as its own
-  step before the integration tests, so a broken runner fails early and loudly instead of skipping everything.
-- Engine settings: With Rancher Desktop as the engine, set
-  `TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1` (properties key `host.override`, "the host that exposes Docker's ports") so
-  Testcontainers connects to the mapped ports on the loopback address. Rancher Desktop also needs the `moby` (dockerd)
-  engine, since `containerd` has no Docker API. Disabling the resource reaper (`TESTCONTAINERS_RYUK_DISABLED`) is not a
+- Probe the engine once per process (cached per `DOCKER_HOST`), with a short limit, and never let the probe throw: it
+  returns the first failed observation as the skip reason. When no engine answers, skip; when an engine answers but
+  the container fails to start, fail: that is a real defect, not a missing prerequisite. Apply the same rule to every
+  optional prerequisite (a CLI, a device, a privileged runtime): skip on the first failed observation, naming it. In
+  CI, run `docker info` as its own step before the integration tests, so a broken runner fails early and loudly
+  instead of skipping everything.
+- xUnit v3 wraps any exception from a fixture's constructor or `InitializeAsync` as "Class fixture type … threw in
+  InitializeAsync", so `Assert.Skip` there fails every test in the class instead of skipping it. Record the reason in
+  the fixture and call `Assert.Skip`/`Assert.SkipWhen` from a member the test invokes first, as above.
+- Testcontainers' `Build()` throws `DockerUnavailableException` when it finds no engine; build containers after the
+  probe, not in a field initializer.
+- Publish container ports without a fixed host port (`WithPortBinding(5432, assignRandomHostPort: true)`) and read the
+  mapped port back with `GetMappedPublicPort(5432)`; the PostgreSQL module already does. A fixed host port collides with
+  parallel runs and other local services.
+- Check readiness inside the container (`UntilInternalTcpPortIsAvailable`, `UntilCommandIsCompleted`, a log message or
+  a health check), not with a TCP connect from the host: an external port answers as soon as the host-side proxy is
+  mapped, before the service listens.
+- Engine settings: `TESTCONTAINERS_HOST_OVERRIDE` (properties key `host.override`, "the host that exposes Docker's
+  ports") tells Testcontainers where the mapped ports are. Set it in the environment or `~/.testcontainers.properties`,
+  never in test code: it describes the machine, not the test. Symptom when the resolved host is wrong:
+  `ResourceReaperException: Initialization has been cancelled.` on the first container start, because Testcontainers
+  could not reach the resource reaper's mapped port within the initialization timeout. With Rancher Desktop, its own
+  page sets the override to `rdctl info --field ip-address` on macOS and Linux, and needs no variables in a WSL2
+  distribution with Rancher's WSL integration enabled; set it there only when that symptom appears. Rancher Desktop
+  also needs the `moby` (dockerd) engine, since `containerd` has no Docker API. Disabling the resource reaper (`TESTCONTAINERS_RYUK_DISABLED`) is not a
   fix for connection errors; it only leaves containers behind.
 
 ## F. Code coverage
@@ -373,7 +445,9 @@ dotnet publish test/AotSmoke -r linux-x64 -c Release -o artifacts/aot-smoke
 - Keep APIs that defeat AOT or determinism out of production code at build time: the `Microsoft.CodeAnalysis.BannedApiAnalyzers`
   package with a `BannedSymbols.txt` of documentation ids, one per line with an optional `;reason` (for example
   `P:System.DateTime.Now;Use TimeProvider`, `M:System.Type.GetType(System.String)`), reports every use as a warning. Where an analyzer does not fit (a rule about folders or file contents), a unit test that scans
-  the project's source files for the banned pattern and lists every hit with its path does the same job.
+  the project's source files for the banned pattern and lists every hit with its path does the same job. Give that test
+  a negative control: assert that each pattern matches a known offending sample, so a broken pattern or a wrong scan
+  root cannot pass by finding nothing.
 
 ## CI order of operations
 
@@ -400,5 +474,14 @@ run the AOT smoke job, pack last.
 - [Testcontainers for .NET: custom configuration](https://dotnet.testcontainers.org/custom_configuration/)
 - [Testcontainers for .NET: resource reaper](https://dotnet.testcontainers.org/api/resource_reaper/)
 - [Rancher Desktop: using Testcontainers](https://docs.rancherdesktop.io/how-to-guides/using-testcontainers/)
+- [Testcontainers for .NET: create a container (random host ports)](https://dotnet.testcontainers.org/api/create_docker_container/)
+- [Testcontainers for .NET: wait strategies](https://dotnet.testcontainers.org/api/wait_strategies/)
+- [Testcontainers PostgreSqlBuilder source (random host port)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers.PostgreSql/PostgreSqlBuilder.cs)
+- [Testcontainers IWaitForContainerOS source (UntilCommandIsCompleted, UntilInternalTcpPortIsAvailable)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers/Configurations/WaitStrategies/IWaitForContainerOS.cs)
+- [Testcontainers ResourceReaper source (ResourceReaperException)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers/Containers/ResourceReaper.cs)
+- [Testcontainers AbstractBuilder source (DockerUnavailableException from Build)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers/Builders/AbstractBuilder%604.cs)
+- [xUnit.net v3 fixture mapping source (fixture exceptions wrapped)](https://github.com/xunit/xunit/blob/main/src/xunit.v3.core/Utility/FixtureMappingManager_reflection.cs)
+- [xUnit.net assertions source (Assert.Skip, SkipUnless, SkipWhen)](https://github.com/xunit/assert.xunit/blob/main/SkipAsserts.cs)
+- [xUnit.net v3 dynamic skip handling source](https://github.com/xunit/xunit/blob/main/src/xunit.v3.core/Runners/Core/CoreTestRunnerContext.cs)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

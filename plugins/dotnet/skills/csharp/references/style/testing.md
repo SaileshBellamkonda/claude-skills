@@ -200,6 +200,9 @@ public async Task GetOrderAsync_BlankId_ThrowsArgumentException(string? orderId)
 - Check the parameter name when it matters: `Assert.Equal("orderId", ex.ParamName)`.
 - Use floating-point comparison with a precision argument. Use `TimeProvider` rather than comparing against `DateTime.Now`.
 - Add a third-party assertion library only if the project already uses one.
+- A "does not happen" assertion (no second message, no retry within a window) can pass wrongly on a slow machine but
+  never fail wrongly. Name the window in the test (`Publish_Duplicate_NotDeliveredWithinOneSecond`), and prefer a fake
+  clock or an explicit completion signal that makes it a positive assertion.
 
 ## Async tests and cancellation
 
@@ -216,8 +219,10 @@ public async Task GetOrderAsync_BlankId_ThrowsArgumentException(string? orderId)
 - No real clock: inject `TimeProvider` and use `FakeTimeProvider` (package `Microsoft.Extensions.TimeProvider.Testing`).
 - No `Random` without a seed, no `Guid.NewGuid()` in an assertion, no dependency on culture or time zone: set
   `CultureInfo` explicitly or use the invariant culture.
-- No network, no machine-specific files, no sleeping (`Task.Delay`) to wait for another thread; await the signal or use
-  a fake time provider.
+- No network, no machine-specific files, no sleeping (`Task.Delay`) to wait for another thread.
+- Waits: when the code under test can raise a signal (an event, a `TaskCompletionSource`, a metric or log collector),
+  await it with `WaitAsync(timeout)`; when the observed thing is external (a container, a file, remote state), poll
+  with a deadline and fail with the last observation. Use a fake time provider for timers. Never a bare sleep.
 - Tests do not depend on order and do not leave state behind. Use temporary directories and delete them in
   `Dispose`.
 
@@ -231,6 +236,10 @@ public async Task GetOrderAsync_BlankId_ThrowsArgumentException(string? orderId)
 - A bug fix starts with a test that reproduces the bug and fails.
 - Pin a public extension point (an interface, options type or enum that other packages implement or consume) so any change
   is deliberate: PublicApiAnalyzers (`PublicAPI.Shipped.txt`), package validation, or an API snapshot test.
+- A seam with several implementations (stores, transports, clocks) is specified once as a framework-neutral scenario
+  set in its own project; each implementation's test project consumes it by `ProjectReference`, never by linking
+  source files (`<Compile Include="..\..\Shared\*.cs" />`), which compiles the scenarios into every assembly under
+  different settings.
 - Test an extension scenario (a consumer implementing your interfaces, registering through your `Add{Feature}` method)
   from a project that has no `InternalsVisibleTo` grant, so it sees only what a real consumer sees.
 
@@ -238,6 +247,9 @@ public async Task GetOrderAsync_BlankId_ThrowsArgumentException(string? orderId)
 
 - Tag tests that need Docker, a database or the network with a trait, for example
   `[Trait("Category", "Integration")]`, so the default unit run stays fast and offline.
+- Tests that need a privileged container (`--privileged`, host networking, devices) get their own trait (for example
+  `Category=Privileged`), so the integration tier stays runnable on engines and runners that do not grant those
+  rights, and the privileged tier is selected on purpose.
 - Run a subset with the framework's filter. xUnit v3 on Microsoft.Testing.Platform uses trait switches:
   `dotnet test --filter-not-trait "Category=Integration"` (and `--filter-trait "Category=Integration"` to select them).
   xUnit v2 on VSTest, MSTest and NUnit use `--filter "Category!=Integration"` instead. Setup and CI wiring:

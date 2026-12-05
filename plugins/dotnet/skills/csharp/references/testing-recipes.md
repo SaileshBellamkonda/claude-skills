@@ -324,11 +324,12 @@ public sealed class OrderRepositoryTests(PostgresFixture postgres) : IClassFixtu
 - Tag these tests so the default run stays fast and offline: `dotnet test --filter-not-trait "Category=Integration"`; run
   them where a container engine exists with `--filter-trait "Category=Integration"`.
 - Probe the engine once per process (cached per `DOCKER_HOST`), with a short limit, and never let the probe throw: it
-  returns the first failed observation as the skip reason. When no engine answers, skip; when an engine answers but
-  the container fails to start, fail: that is a real defect, not a missing prerequisite. Apply the same rule to every
-  optional prerequisite (a CLI, a device, a privileged runtime): skip on the first failed observation, naming it. In
-  CI, run `docker info` as its own step before the integration tests, so a broken runner fails early and loudly
-  instead of skipping everything.
+  returns the first failed observation as the skip reason, naming the engine endpoint it tried (the `DOCKER_HOST`
+  value or the default socket), so the reader knows which setting to change without rerunning. When no engine answers,
+  skip; when an engine answers but the container fails to start, fail: that is a real defect, not a missing
+  prerequisite. Apply the same rule to every optional prerequisite (a CLI, a device, a privileged runtime): skip on the
+  first failed observation, naming it. In CI, run `docker info` as its own step before the integration tests, so a
+  broken runner fails early and loudly instead of skipping everything.
 - xUnit v3 wraps any exception from a fixture's constructor or `InitializeAsync` as "Class fixture type … threw in
   InitializeAsync", so `Assert.Skip` there fails every test in the class instead of skipping it. Record the reason in
   the fixture and call `Assert.Skip`/`Assert.SkipWhen` from a member the test invokes first, as above.
@@ -337,6 +338,9 @@ public sealed class OrderRepositoryTests(PostgresFixture postgres) : IClassFixtu
 - Publish container ports without a fixed host port (`WithPortBinding(5432, assignRandomHostPort: true)`) and read the
   mapped port back with `GetMappedPublicPort(5432)`; the PostgreSQL module already does. A fixed host port collides with
   parallel runs and other local services.
+- Create a bind mount's host source before the container starts. The Docker CLI's `-v` silently creates a missing
+  source as an empty directory on the engine's host, and `--mount` fails with `bind source path does not exist`;
+  neither gives the test the files it expected.
 - Check readiness inside the container (`UntilInternalTcpPortIsAvailable`, `UntilCommandIsCompleted`, a log message or
   a health check), not with a TCP connect from the host: an external port answers as soon as the host-side proxy is
   mapped, before the service listens.
@@ -347,8 +351,13 @@ public sealed class OrderRepositoryTests(PostgresFixture postgres) : IClassFixtu
   could not reach the resource reaper's mapped port within the initialization timeout. With Rancher Desktop, its own
   page sets the override to `rdctl info --field ip-address` on macOS and Linux, and needs no variables in a WSL2
   distribution with Rancher's WSL integration enabled; set it there only when that symptom appears. Rancher Desktop
-  also needs the `moby` (dockerd) engine, since `containerd` has no Docker API. Disabling the resource reaper (`TESTCONTAINERS_RYUK_DISABLED`) is not a
-  fix for connection errors; it only leaves containers behind.
+  also needs the `moby` (dockerd) engine, since `containerd` has no Docker API. Disabling the resource reaper
+  (`TESTCONTAINERS_RYUK_DISABLED`) is not a fix for connection errors: the resolved host is used for every mapped port,
+  so the next failure is the first connection to the service itself (for example the database driver's connect error
+  to the same wrong address), and disabled reaping leaves containers behind. Testcontainers labels every container it
+  creates `org.testcontainers=true` (and `org.testcontainers.lang=dotnet`), so
+  `docker ps -aq --filter label=org.testcontainers=true` lists the leftovers for `docker rm -f`. `docker container prune`
+  is no substitute: it removes every stopped container on the machine and misses the ones still running.
 
 ## F. Code coverage
 
@@ -480,6 +489,8 @@ run the AOT smoke job, pack last.
 - [Testcontainers IWaitForContainerOS source (UntilCommandIsCompleted, UntilInternalTcpPortIsAvailable)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers/Configurations/WaitStrategies/IWaitForContainerOS.cs)
 - [Testcontainers ResourceReaper source (ResourceReaperException)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers/Containers/ResourceReaper.cs)
 - [Testcontainers AbstractBuilder source (DockerUnavailableException from Build)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers/Builders/AbstractBuilder%604.cs)
+- [Testcontainers DefaultLabels source (org.testcontainers labels)](https://github.com/testcontainers/testcontainers-dotnet/blob/develop/src/Testcontainers/Clients/DefaultLabels.cs)
+- [Docker: bind mounts (missing source with -v and --mount)](https://docs.docker.com/engine/storage/bind-mounts/)
 - [xUnit.net v3 fixture mapping source (fixture exceptions wrapped)](https://github.com/xunit/xunit/blob/main/src/xunit.v3.core/Utility/FixtureMappingManager_reflection.cs)
 - [xUnit.net assertions source (Assert.Skip, SkipUnless, SkipWhen)](https://github.com/xunit/assert.xunit/blob/main/SkipAsserts.cs)
 - [xUnit.net v3 dynamic skip handling source](https://github.com/xunit/xunit/blob/main/src/xunit.v3.core/Runners/Core/CoreTestRunnerContext.cs)

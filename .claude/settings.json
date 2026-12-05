@@ -3,11 +3,28 @@
   "advisorModel": "opus",
   "alwaysThinkingEnabled": true,
   "autoCompactEnabled": true,
+  "autoCompactWindow": 500000,
   "autoMemoryEnabled": true,
-  "cleanupPeriodDays": 30,
+  "disableClaudeAiConnectors": true,
   "disableWorkflows": false,
   "effortLevel": "high",
+  "enabledPlugins": {
+    "skill-tools@claude-skills": true
+  },
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "extraKnownMarketplaces": {
+    "claude-skills": {
+      "autoUpdate": true,
+      "source": {
+        "source": "directory",
+        "path": "./"
+      }
+    }
+  },
   "includeGitInstructions": true,
+  "maxEffortLevel": "xhigh",
   "model": "opus",
   "permissions": {
     "allow": [
@@ -32,18 +49,19 @@
     "defaultMode": "plan"
   },
   "plansDirectory": ".claude/plans",
+  "remoteControlAtStartup": true,
   "respectGitignore": true,
-  "terminalProgressBarEnabled": true,
-  "enabledPlugins": {
-    "skill-tools@claude-skills": true
+  "skillOverrides": {
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:xlsx": "off"
   },
-  "extraKnownMarketplaces": {
-    "claude-skills": {
-      "autoUpdate": true,
-      "source": {
-        "source": "directory",
-        "path": "./"
-      }
-    }
-  }
+  "syncClaudeAiPlugins": false,
+  "teammateMode": "auto",
+  "theme": "auto",
+  "tui": "fullscreen"
 }

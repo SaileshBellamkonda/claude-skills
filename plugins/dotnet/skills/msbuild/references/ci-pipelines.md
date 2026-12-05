@@ -10,6 +10,7 @@ Applies to: .NET SDK 8–10+ (MSBuild, NuGet)
 - [The gate in CI](#the-gate-in-ci)
 - [Building, testing and packing](#building-testing-and-packing)
 - [Test results and coverage](#test-results-and-coverage)
+- [Fanning tests out across jobs](#fanning-tests-out-across-jobs)
 - [NuGet caching](#nuget-caching)
 - [GitHub Actions](#github-actions)
 - [Azure Pipelines](#azure-pipelines)
@@ -85,6 +86,32 @@ $GATE dotnet pack <solution> --no-build -c Release -p:PackageOutputPath="$PWD/ar
 - With the SDK, the default results directory is beneath the directory where you run `dotnet test` (SDK 10.0.200 or later with MTP 2.3.1 or later); pass `--results-directory` so the upload step has a fixed path.
 - A module that finds no tests exits with code 8. Fix discovery rather than ignoring it; `--minimum-expected-tests <N>` makes an empty run fail by design.
 - Publish TRX files with `actions/upload-artifact` on GitHub and `PublishTestResults@2` on Azure Pipelines (`testResultsFormat: VSTest` means TRX, including TRX written by Microsoft.Testing.Platform).
+
+## Fanning tests out across jobs
+
+When the test suite outgrows one job, build once and let test jobs run from that output:
+
+```text
+build (Release, ContinuousIntegrationBuild=true) ──► archive bin/ and obj/ ──┬─► test job A ─┐
+                                                                             ├─► test job B ─┼─► pack (needs every job)
+                                                                             └─► test job C ─┘
+```
+
+- **Build once; never build in a test job.** Only the build job compiles; every test step and the pack step run `--no-build` from the archive, so the
+  binaries that passed are the ones that ship. If the output is split across several archives, check that every test project lands in exactly one.
+- **Extract at the same workspace path, on the same commit.** The archive holds build output only, so a test job checks out the commit (props files,
+  solution filter, fixtures) and extracts at the workspace root. Test projects that bake absolute paths into assembly metadata break on another path.
+- **Restore before each `--no-build` test** (`dotnet restore <project>`, which builds nothing): a fresh runner's package cache is empty, and `--no-build`
+  implies `--no-restore`, so nothing else fills it.
+- **Prefer one project (and one test category) per step**, so a failure names what failed; let the
+  next step start after a failure (`if: ${{ !cancelled() }}`) so every project reports while the job stays red.
+- **A job that needs a container engine runs `docker info` first** and fails when none answers: container-backed tests skip without an engine, and a
+  skip shows green.
+- **No `continue-on-error` and no `|| true` on a build, test, publish or pack command.** Both turn a failure into a pass (`continue-on-error` on a step
+  lets the job pass; on a job it lets the run pass).
+- **Give every job an explicit `timeout-minutes`.** The GitHub Actions default is 360 minutes, so a hung test host or container holds a runner for
+  six hours; size the limit from measured runs.
+- **Pack last**, in a job that needs every test job (and any coverage gate), so packages exist only from a green run.
 
 ## NuGet caching
 
@@ -289,6 +316,7 @@ Background and settings: [nuget-configuration.md](nuget-configuration.md#nuget-a
 
 - https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-net
 - https://docs.github.com/en/actions/reference/workflows-and-actions/variables
+- https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
 - https://github.com/actions/setup-dotnet
 - https://github.com/actions/cache/blob/main/examples.md
 - https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/use-dotnet-v2

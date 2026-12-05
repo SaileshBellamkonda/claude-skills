@@ -19,6 +19,7 @@ Applies to: .NET SDK 8–10+ (MSBuild, NuGet)
 - [Framework-dependent, self-contained or Native AOT](#framework-dependent-self-contained-or-native-aot)
 - [One nuget.config or several](#one-nugetconfig-or-several)
 - [Test runner](#test-runner)
+- [Organizing a multi-project solution](#organizing-a-multi-project-solution)
 - [Build-performance notes](#build-performance-notes)
 - [Sources](#sources)
 
@@ -139,6 +140,19 @@ Order of evaluation, earliest first (verified with `-preprocess`): command-line 
 |---|---|---|---|
 | Microsoft.Testing.Platform mode (`global.json` runner) | Every test project uses a framework that supports MTP 1.7 or later; you want `--solution`, `--project` and extension options | A VSTest-only project is in scope: it becomes an error | [test projects](test-projects.md#runner-and-coverage) |
 | VSTest mode (the default) | Some framework or tool still needs VSTest | MTP projects run through the legacy bridge: support ends in MTP version 2 with the .NET 10 SDK | [deprecations](deprecations.md#testing) |
+
+## Organizing a multi-project solution
+
+| Options | Choose when | Avoid when | Link |
+|---|---|---|---|
+| Feature- or product-first folders (`src/<Area>/...`, with shared code and hosts in folders of their own) | Several products or bounded areas share one repository: each area owns its projects, and a few dependency rules keep areas apart | One product: a flat `src/` is enough | [architecture tests](test-projects.md#architecture-tests-that-parse-build-files) |
+| Layer-first folders (`src/Core`, `src/Infrastructure`, `src/Web`) | One product whose layers are the main axis of change | Several products: every layer folder mixes products, and cross-product edges hide inside a layer | [solution folders](solutions-slnx-slnf.md#solution-folders-mirror-the-disk) |
+
+- Classify projects by convention (folder, or a suffix such as `.Abstractions`) rather than per-project metadata, so an
+  architecture test can enforce dependency direction for every project.
+- Keep package id = assembly name = root namespace, derived from the path ([naming](naming-and-namespace-derivation.md)).
+- `test/` mirrors `src/` with a `.Tests` suffix; an acyclic graph and the dependency rules are architecture tests, not
+  review comments.
 
 ## Build-performance notes
 

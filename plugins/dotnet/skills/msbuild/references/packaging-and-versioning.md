@@ -83,13 +83,16 @@ Shared metadata lives in `Directory.Build.props`, guarded so a project or the co
 | Property | Where | Notes |
 |---|---|---|
 | `Authors`, `Company`, `Product`, `Copyright` | root props | `Authors` is required by NuGet; `Copyright` is free text |
-| `Description` | root props default, csproj override | Required for packing; one sentence per project |
+| `Description` | root props fallback, **every packable project overrides it** | Shown on the feed page; the SDK packs the placeholder `Package Description` when unset; one sentence specific to the package |
 | `PackageTags` | root props | Semicolon list |
 | `PackageProjectUrl` | root props or a late target | Falls back to `RepositoryUrl` (see below) |
 | `RepositoryUrl`, `RepositoryType` | **not set**: SourceLink derives them from the git remote | Setting them invites drift |
 | `PackageReadmeFile` | csproj, with a `None` item that packs the file | Shown on the feed page |
 | `PackageIcon` | csproj, with a `None` item that packs the file | PNG or JPG |
 | `PackageLicenseExpression` or `PackageLicenseFile` | root props | Mutually exclusive; see [License file](#license-file) |
+
+Without a `Description` the SDK packs the placeholder `Package Description`, and a root fallback hides the gap the same way. Guard it with a test that
+fails when a packable project's `Description` is empty, equals the root fallback or equals `Package Description` ([test-projects.md](test-projects.md)).
 
 `PackageLicenseUrl` and `PackageIconUrl` are deprecated ([deprecations.md](deprecations.md)). `RepositoryUrl` is only known inside a build
 target when SourceLink derives it, so a fallback that copies it must be a target, not a property:
@@ -234,6 +237,10 @@ write the same file silently overwrite each other, so a project that needs two n
 second. Enforce one section per target and one file per section with an architecture test
 ([test-projects.md](test-projects.md)). Anchor on `_GetPackageFiles`, not `GenerateNuspec`.
 
+A pack-time `Exec` makes its tool (a script host such as `pwsh`, for example) a prerequisite of every build that produces a package:
+`dotnet pack`, and any build, publish or run with `GeneratePackageOnBuild` on. Probe for the tool first and fail with a message that names it
+([custom-targets-and-tasks.md](custom-targets-and-tasks.md#running-tools-with-exec)); a build that produces no package never runs the target.
+
 ## Analyzer and source-generator packages
 
 A package that carries a Roslyn analyzer or generator puts the assembly under `analyzers/dotnet/cs`, not `lib/`, and ships no runtime
@@ -283,7 +290,15 @@ Inside the repository the generator is consumed as a project reference that is a
 
 A project that must also call the generator's types (its own tests) opts in with an `Update` item that sets `ReferenceOutputAssembly`
 `true`, driven by a flag property. The `build/<PackageId>.targets` file of the generator ships through the shared pack rule in
-[usings-and-transitive-build-files.md](usings-and-transitive-build-files.md). Analyzer release-tracking files
+[usings-and-transitive-build-files.md](usings-and-transitive-build-files.md).
+
+When generated code needs runtime types (attributes, helpers), either ship them in a separate ordinary package, or ship one package with both
+`lib/` and `analyzers/` that is not a development dependency. With the separate package, remember that the generator package is a development
+dependency and never reaches the consumers of a package that uses it: a packed library that uses the generator references the runtime package
+directly, or its consumers compile against generated code whose helpers they do not have. A generator can also emit its attributes itself
+(`RegisterPostInitializationOutput`).
+
+Analyzer release-tracking files
 (`AnalyzerReleases.Shipped.md`, `AnalyzerReleases.Unshipped.md`) are `AdditionalFiles`.
 
 ## Tool packages
@@ -314,6 +329,29 @@ runtime plus a pointer package. Disable package validation when the tool exposes
 A project's `build/Project.props` ships as `build/<PackageId>.props` **and** `buildTransitive/<PackageId>.props` so package consumers
 receive the same global usings that project-reference consumers get; remove the default `None` item for the file so it is not
 listed twice. Full group and mechanics: [usings-and-transitive-build-files.md](usings-and-transitive-build-files.md).
+
+**A Razor class library** gets props files from the static web assets SDK at pack time: `build/`, `buildMultiTargeting/` and
+`buildTransitive/<PackageId>.props`, a chain that ends in `build/Microsoft.AspNetCore.StaticWebAssets.props` (the list of the package's assets) and
+`build/Microsoft.AspNetCore.StaticWebAssetEndpoints.props`. A library that packs its own `<PackageId>.props` must not ship both: the SDK's pack targets
+expect it to turn the generated chain off and import the asset lists itself. Without the imports a consumer gets none of the package's static web assets.
+
+```xml
+<!-- Project file or folder props of the Razor class library: the library's own build/Project.props replaces the generated chain. -->
+<PropertyGroup>
+	<StaticWebAssetsDisableProjectBuildPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildPropsFileGeneration>
+	<StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>true</StaticWebAssetsDisableProjectBuildMultiTargetingPropsFileGeneration>
+	<StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>true</StaticWebAssetsDisableProjectBuildTransitivePropsFileGeneration>
+</PropertyGroup>
+
+<!-- build/Project.props, packed to build/ and buildTransitive/: ../build/ resolves from both; the guard skips project-reference consumers. -->
+<Import Project="$(MSBuildThisFileDirectory)../build/Microsoft.AspNetCore.StaticWebAssets.props"
+		Condition=" Exists('$(MSBuildThisFileDirectory)../build/Microsoft.AspNetCore.StaticWebAssets.props') " />
+<Import Project="$(MSBuildThisFileDirectory)../build/Microsoft.AspNetCore.StaticWebAssetEndpoints.props"
+		Condition=" Exists('$(MSBuildThisFileDirectory)../build/Microsoft.AspNetCore.StaticWebAssetEndpoints.props') " />
+```
+
+Check the packed `.nupkg` for both asset lists and the `staticwebassets/` folder ([Packing and inspecting](#packing-and-inspecting)); consider guarding
+the import with a test. The SDK's JSON-manifest packaging for `net11.0` and later emits `.targets` files instead: re-check the names there.
 
 ## Packing and inspecting
 
@@ -367,5 +405,6 @@ Related failures: [pitfalls.md](pitfalls.md); retired metadata: [deprecations.md
 - https://learn.microsoft.com/en-us/dotnet/standard/library-guidance/sourcelink
 - https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools-how-to-create
 - https://learn.microsoft.com/en-us/dotnet/core/tools/sdk-errors/
+- https://github.com/dotnet/sdk/blob/main/src/StaticWebAssetsSdk/Targets/Microsoft.NET.Sdk.StaticWebAssets.Pack.targets
 
 Verified against .NET SDK 10.0.401 (MSBuild) on 2026-12-02.

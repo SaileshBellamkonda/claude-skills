@@ -9,6 +9,7 @@ Applies to: .NET SDK 8–10+ (MSBuild)
 - [What makes a project a test project](#what-makes-a-project-a-test-project)
 - [Test-folder layering](#test-folder-layering)
 - [Runner and coverage](#runner-and-coverage)
+- [Coverage gate](#coverage-gate)
 - [Layout and naming](#layout-and-naming)
 - [Fixtures and baked paths](#fixtures-and-baked-paths)
 - [No linked source files](#no-linked-source-files)
@@ -73,6 +74,16 @@ extensions register themselves when their package is installed. Without the `glo
 `dotnet test` falls back to VSTest and needs `xunit.runner.visualstudio` and `Microsoft.NET.Test.Sdk`. Extension arguments follow the
 form the coverage page documents (for example `dotnet test --coverage --coverage-output-format cobertura`); run a test project's
 executable with `--help` to list what its installed extensions accept.
+
+## Coverage gate
+
+If you gate coverage:
+
+- Write one Cobertura file per test run (`--coverage --coverage-output-format cobertura --coverage-output <path>`), each
+  with a unique absolute path so runs never overwrite each other.
+- Merge and check them with a tool or script against minimums committed to the repository; consider a ratchet that only
+  raises the minimums.
+- Make packing depend on the gate.
 
 ## Layout and naming
 
@@ -147,7 +158,24 @@ project and shared build file under the test tree; `Remove`, `Update`, plain glo
 Split tests by cost: unit tests need nothing; integration tests need processes or containers; container-backed and browser tests need an engine
 or a browser. Mark them with xUnit traits (for example `Category`) and select a tier with the trait filter of the runner at the command
 line. Container-backed fixtures should detect the engine themselves and skip with a clear message when it is absent, with no
-environment switch to forget. CI runs one project and one tier per step from one shared build output (`--no-build`); see
+environment switch to forget; an engine that answers but cannot start the container (or whose published port stays unreachable) is a
+**failure**, never a skip. A skip shows green, so a CI job that needs the engine runs `docker info` first and fails when none answers.
+
+xUnit.net v3 filter options on MTP (each has a `--filter-not-*` twin that excludes; one switch takes several values of its kind, as in
+`--filter-class Foo Bar`):
+
+| Option | Selects |
+|---|---|
+| `--filter-trait "Category=Docker"` (for example) | Tests with that trait |
+| `--filter-not-trait "Category=Docker"` | Everything else: the tests that need no external resources |
+| `--filter-class "*Rules*"`, `--filter-method`, `--filter-namespace` | By class, method or namespace name |
+
+```text
+dotnet test --project <csproj> --filter-not-trait "Category=Docker"
+dotnet test --project <csproj> --filter-trait "Category=Docker"
+```
+
+CI can run one project and one category per step from one shared build output (`--no-build`); see
 [ci-pipelines.md](ci-pipelines.md).
 
 ## Architecture tests that parse build files
@@ -164,6 +192,8 @@ Rules about the build system itself are tests, so a violation is found when the 
 | No linked sources | No `Compile` item in a test project or test build file links or leaves the project folder |
 | Package shape | An analyzer package has `IncludeBuildOutput` `false`, `DevelopmentDependency` `true`, `analyzers/dotnet/cs` content and no dependencies |
 | Namespace exports | Every folder that holds public types has a `Using` in the project's `build/Project.props` |
+| Dependency allow-list | A project meant to stay light (for example `*.Abstractions`) references only an allowed set, checked on evaluated items (`dotnet msbuild -getItem:PackageReference`), not the raw project file, so references injected by `Directory.Build.*` count |
+| Package description | Every packable project sets a `Description` of its own, not the root fallback ([packaging-and-versioning.md](packaging-and-versioning.md)) |
 | Notice rules (if the repository packs per-package notices) | At most one notice target matches a project; two matching targets write different files |
 
 ```csharp
@@ -248,6 +278,7 @@ Related failures: [pitfalls.md](pitfalls.md).
 - https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-with-dotnet-test
 - https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-code-coverage
 - https://xunit.net/docs/getting-started/v3/microsoft-testing-platform
+- https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-code-coverage
 - https://learn.microsoft.com/en-us/dotnet/core/project-sdk/msbuild-props
 - https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-by-directory
 

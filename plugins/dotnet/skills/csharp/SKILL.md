@@ -52,7 +52,7 @@ Guidance for writing C# that compiles against the project's real language versio
 - File-scoped namespaces; `using` directives outside the namespace, `System` first.
 - Allman braces and braces on every block, even single statements.
 - Classes `sealed` unless designed for inheritance; fields `readonly` when never reassigned; DTOs as records with
-  `required` and `init`.
+  `required` and `init` (options classes bound by the configuration generator use `{ get; set; }`).
 - Primary constructors for dependency-injected classes (C# 12+).
 - `using` declarations and `await using`; implement `IDisposable` or `IAsyncDisposable` correctly.
 - Throw specific exception types, never swallow, rethrow with `throw;`, filter with `when`.

@@ -58,6 +58,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 ```
 
+- An unset `Audience` does not turn audience checks off: `ValidateAudience` stays `true` with no valid audience, so
+  every token fails with `IDX10208` (`ValidAudience is null or whitespace and ValidAudiences is null`). Set `Audience`
+  (copied to `ValidAudience`) or `TokenValidationParameters.ValidAudiences`.
 - Prefer `Authority` (metadata and key rotation) over a static signing key. Keep `RequireHttpsMetadata` at its default
   `true`. Never disable issuer, audience, lifetime or signature validation to "get it working".
 - Validate scopes or roles with authorization policies, not by inspecting claims in handlers.
@@ -122,8 +125,14 @@ builder.Services.AddAuthentication(options =>
 ```csharp
 builder.Services.AddAuthorizationBuilder()                 // .NET 7+
     .AddPolicy("Admin", policy => policy.RequireRole("Admin"))
-    .AddPolicy("OrdersWrite", policy => policy.RequireClaim("scope", "orders.write"))
+    .AddPolicy("OrdersWrite", policy => policy.RequireAssertion(context => HasScope(context.User, "orders.write")))
     .AddPolicy("Over18", policy => policy.AddRequirements(new MinimumAgeRequirement(18)));
+
+// Entra "scp" is one space-separated string; split every scope claim, whether there is one or several.
+static bool HasScope(ClaimsPrincipal user, string scope) =>
+    user.FindAll(claim => claim.Type is "scope" or "scp")
+        .SelectMany(claim => claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        .Contains(scope, StringComparer.Ordinal);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IAuthorizationHandler, MinimumAgeHandler>();
@@ -152,6 +161,9 @@ RouteGroupBuilder orders = app.MapGroup("/orders").RequireAuthorization("OrdersW
 orders.MapGet("/public", ListPublicAsync).AllowAnonymous();
 ```
 
+- Entra's `scp` claim is one space-separated string, and `RequireClaim("scp", "orders.write")` compares the whole value,
+  so it fails for a token carrying `"orders.read orders.write"`. Split the value as above, for `scope` claims too. The claim types assume `MapInboundClaims = false`; with mapping
+  on, `scp` arrives as `http://schemas.microsoft.com/identity/claims/scope`.
 - All requirements in a policy must succeed; within one requirement any handler may succeed. Call `context.Fail()` only
   to veto; not calling `Succeed` is already a failure.
 - `[Authorize]`/`RequireAuthorization()` on groups and endpoints; `[AllowAnonymous]` overrides. The ASP0026 analyzer
@@ -236,6 +248,9 @@ app.MapGroup("/api").RequireCors("Spa");
   credential-free APIs.
 - `AllowCredentials()` cannot be combined with `AllowAnyOrigin()` (a wildcard origin never works with credentials);
   list explicit origins. Wildcard subdomains need `SetIsOriginAllowedToAllowWildcardSubdomains()` and are risky.
+- No CORS policy is needed for same-origin callers: a page served from the API's own origin, a same-origin reverse
+  proxy in front of the API, and server-side callers (services, BFF backends) never trigger the browser's CORS check.
+  Add a policy only for browser origins that differ in scheme, host or port.
 - CORS is enforced by browsers, not servers; it is not authentication. Preflight (`OPTIONS`) requests carry no
   credentials, so keep the CORS middleware before authentication and do not require auth on preflight.
 - Place `UseCors` before response caching and output caching so cached responses keep CORS headers; with
@@ -358,5 +373,9 @@ app.UseHttpsRedirection();
 - [What's new in ASP.NET Core 10](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0)
 - [What's new in ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11)
 - [Breaking changes in ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/overview)
+- [Access token claims reference (scp: a space-separated list of scopes)](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)
+- [JwtBearerPostConfigureOptions source (Audience to ValidAudience)](https://github.com/dotnet/aspnetcore/blob/main/src/Security/Authentication/JwtBearer/src/JwtBearerPostConfigureOptions.cs)
+- [IdentityModel inbound claim type map source (scp)](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/dev/src/Microsoft.IdentityModel.JsonWebTokens/ClaimTypeMapping.cs)
+- [IdentityModel audience validation source (IDX10208)](https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet/blob/dev/src/Microsoft.IdentityModel.Tokens/Validators.cs)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

@@ -207,6 +207,12 @@ Route templates: `{name}` parameter, `{id?}` optional, `{id=5}` default, `{**slu
 - Constraints disambiguate routes; they are not validation. A failed constraint yields 404, not 400. Validate in the
   handler or with [minimal API validation](minimal-apis.md#built-in-validation).
 - Pass a timeout to any regex that touches untrusted input.
+- A literal segment outranks a parameter: with `/runs/{id}/terminate` and `/runs/{id}/{executionId}`, the execution id
+  `terminate` can never reach the second route. Keep literal action segments out of a parameter's value space.
+- Ids that can contain `/` or be `.`/`..` do not survive as path segments. Kestrel decodes the path except `%2F`, then
+  removes dot segments (`%2E%2E` included); route values are raw substrings of that path, so a handler sees the literal
+  text `%2F`. A proxy that normalizes before forwarding (nginx `proxy_pass` with a URI part) turns `%2F` into `/`, and
+  the route stops matching. Carry such ids in the query string or body, or encode them (Base64Url).
 - Custom constraint: implement `IRouteConstraint`, register `services.AddRouting(o => o.ConstraintMap.Add("noZeroes", typeof(NoZeroesConstraint)))`.
   Parameter transformers implement `IOutboundParameterTransformer` and register the same way (for kebab-case URLs).
 - Group endpoints with `MapGroup` (prefix, auth, filters, tags): [minimal-apis.md](minimal-apis.md#route-groups).
@@ -377,5 +383,10 @@ lifetime.ApplicationStopping.Register(() => app.Logger.LogInformation("draining"
 - [What's new in ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11)
 - [Breaking change: IPNetwork and KnownNetworks obsolete](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/10/ipnetwork-knownnetworks-obsolete)
 - [Configure ASP.NET Core to work with proxy servers and load balancers](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/proxy-load-balancer)
+- [Kestrel PathDecoder source (decoding and dot-segment removal)](https://github.com/dotnet/aspnetcore/blob/main/src/Servers/Kestrel/Core/src/Internal/Http/PathDecoder.cs)
+- [UrlDecoder source (%2F left encoded)](https://github.com/dotnet/aspnetcore/blob/main/src/Shared/UrlDecoder/UrlDecoder.cs)
+- [DfaMatcher source (route values taken from the path)](https://github.com/dotnet/aspnetcore/blob/main/src/Http/Routing/src/Matching/DfaMatcher.cs)
+- [nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)
+- [nginx location (normalized URI)](https://nginx.org/en/docs/http/ngx_http_core_module.html#location)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

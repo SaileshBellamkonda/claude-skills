@@ -95,6 +95,8 @@ app.MapGet("/internal/ping", () => "pong").ExcludeFromDescription();
   hides an endpoint.
 - Prefer `Results<Ok<T>, NotFound>` return types over `Produces<T>`: the union is inferred automatically
   ([minimal-apis.md](minimal-apis.md#results-and-typedresults)).
+- A `TypedResults.Problem(...)` return adds no response to the document, whatever its status; declare each one with
+  `.ProducesProblem(status)`.
 - Controllers: `[ProducesResponseType<T>(status)]`, `[Produces]`, `[Consumes]`, `[ApiExplorerSettings(IgnoreApi = true)]`.
   `ASP.NET Core 10`: `ProducesResponseType`, `Produces` and `ProducesDefaultResponseType` take a `Description`.
 - `WithOpenApi()` (the `Microsoft.AspNetCore.OpenApi` extension that took a lambda over the operation) is deprecated
@@ -249,6 +251,9 @@ and writes the document(s) to disk.
 - Build-time output is JSON; build-time YAML is not supported (serve YAML at runtime instead).
 - To see generation logs under the terminal logger use `dotnet build -tlp:v=d` or `--tl:off`.
 - Typical uses: commit the contract and diff it in review, feed spec-based integration tests, generate clients.
+- A contract test snapshots the shape a generated client depends on (paths, operations, parameters, status codes,
+  schemas), projected out of the document, not the whole JSON: descriptions, server URLs and generator ordering change
+  without breaking any client and make a full-document snapshot noisy.
 
 ## UI tools
 
@@ -301,5 +306,6 @@ ASP.NET Core ships no UI. Add one separately and point it at `/openapi/v1.json`:
 - [What's new in ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11)
 - [Breaking changes in ASP.NET Core 10](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/10/overview)
 - [Breaking changes in ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/breaking-changes/11/overview)
+- [ProblemHttpResult source (metadata)](https://github.com/dotnet/aspnetcore/blob/main/src/Http/Http.Results/src/ProblemHttpResult.cs)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

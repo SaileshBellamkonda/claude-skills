@@ -191,6 +191,33 @@ client.DefaultRequestHeaders.Add("X-Test-Role", "Admin");
 - The handler base class constructor takes `IOptionsMonitor`, `ILoggerFactory` and `UrlEncoder` on current releases;
   the old `ISystemClock` parameter is obsolete.
 
+Guard against an endpoint that ships without an authorization decision by enumerating the real endpoint table:
+
+```csharp
+public sealed class EndpointAuthorizationTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+{
+    [Fact]
+    public void Endpoints_All_DeclareAuthorizationOrAnonymous()
+    {
+        EndpointDataSource endpoints = factory.Services.GetRequiredService<EndpointDataSource>();
+
+        string[] undeclared = endpoints.Endpoints
+            .OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<IAuthorizeData>() is null
+                && endpoint.Metadata.GetMetadata<AuthorizationPolicy>() is null
+                && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null)
+            .Select(endpoint => endpoint.RoutePattern.RawText ?? endpoint.DisplayName ?? "(unnamed)")
+            .ToArray();
+
+        Assert.Empty(undeclared);
+    }
+}
+```
+
+- Every `RequireAuthorization` overload and `[Authorize]` add `IAuthorizeData` (a policy object is also added as
+  `AuthorizationPolicy`); `AllowAnonymous()` adds `IAllowAnonymous`. A fallback policy covers undeclared endpoints at
+  run time, but this test makes every exception to it a reviewed line.
+
 ## Databases
 
 - Prefer a real engine over mocks for data access tests: Testcontainers (`Testcontainers.PostgreSql`,
@@ -287,6 +314,11 @@ public sealed class KestrelApiFactory : WebApplicationFactory<Program>
 - With the in-memory server, SignalR and WebSocket clients must use the test handler
   (`factory.Server.CreateHandler()` for `HttpMessageHandlerFactory`, `factory.Server.CreateWebSocketClient()`); TLS,
   HTTP/2 negotiation and Kestrel limits are not exercised.
+- `TestServer` builds the request from the client's `Uri`, not from a request line: `IHttpRequestFeature.RawTarget`
+  stays empty and Kestrel's own path decoding and dot-segment removal never run. Test ids that contain `%2F` or dot
+  segments against Kestrel ([hosting-middleware-routing.md](hosting-middleware-routing.md#endpoint-routing)).
+  `System.Uri` already removes `..` and `%2E%2E` on the client; to send them as written, create the request `Uri` with
+  `new UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true }`.
 
 ## Time, logs and metrics
 
@@ -309,7 +341,9 @@ public sealed class KestrelApiFactory : WebApplicationFactory<Program>
 - Start database containers once per fixture, and reset data instead of recreating containers.
 - Run tests in parallel by isolating data per test (unique keys or tenants) instead of serializing everything; use
   collection fixtures only where state is truly shared.
-- Use `WaitAsync` timeouts and signals (collectors, `TaskCompletionSource`) instead of `Task.Delay` polling.
+- Wait on a signal the app raises (collectors, `TaskCompletionSource`) with a `WaitAsync` timeout; poll with a deadline
+  only for external state (a container, a file, a remote service); never a bare `Task.Delay`
+  ([../style/testing.md](../style/testing.md#determinism)).
 - Keep integration tests for pipeline behavior and direct handler or filter tests for logic; the latter run in
   microseconds.
 
@@ -331,5 +365,9 @@ public sealed class KestrelApiFactory : WebApplicationFactory<Program>
 - [ASP.NET Core metrics](https://learn.microsoft.com/en-us/aspnet/core/log-mon/metrics/metrics)
 - [What's new in ASP.NET Core 10](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0)
 - [What's new in ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11)
+- [TestServer ClientHandler source (request built from the Uri)](https://github.com/dotnet/aspnetcore/blob/main/src/Hosting/TestHost/src/ClientHandler.cs)
+- [IHttpRequestFeature.RawTarget source](https://github.com/dotnet/aspnetcore/blob/main/src/Http/Http.Features/src/IHttpRequestFeature.cs)
+- [UriCreationOptions.DangerousDisablePathAndQueryCanonicalization](https://learn.microsoft.com/en-us/dotnet/api/system.uricreationoptions.dangerousdisablepathandquerycanonicalization)
+- [Authorization endpoint conventions source (RequireAuthorization, AllowAnonymous metadata)](https://github.com/dotnet/aspnetcore/blob/main/src/Security/Authorization/Policy/src/AuthorizationEndpointConventionBuilderExtensions.cs)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

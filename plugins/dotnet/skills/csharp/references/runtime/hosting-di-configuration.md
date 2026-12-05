@@ -196,7 +196,7 @@ public sealed class Mailer(IOptions<MailOptions> options)
 - Named options: `services.Configure<T>("name", section)` and `snapshot.Get("name")`; names are case sensitive; `ConfigureAll`/`PostConfigureAll` target every name.
 - `PostConfigure<T>` runs after all `Configure<T>` calls; use it for overrides and normalization.
 - Configure options from other services without building a provider: `AddOptions<T>().Configure<IFoo>((o, foo) => o.X = foo.Y)` (up to five dependencies).
-- Bind constructor-based records with a single public constructor (`.NET 7`): options classes with `init`-only members and records work.
+- Bind constructor-based records with a single public constructor (`.NET 7`): options classes with `init`-only members and records work with the reflection binder; the generator differs ([below](#binding-and-source-generation)).
 
 ## Options validation
 
@@ -265,6 +265,10 @@ The default binder uses reflection. The configuration binding generator rewrites
 
 - `.NET 8`: opt in with the property above; no source changes are needed. With `PublishAot` (or other AOT warnings) on and the property `false`, the reflection binder raises IL2026.
 - The generated binder does not apply `TypeConverter` conversions for custom types; the reflection binder does.
+- Options classes bound by the generator use `{ get; set; }` properties. On a type created through its parameterless
+  constructor, a `required` member breaks the build (CS9035 inside the generated `BindingExtensions.g.cs`) and an
+  `init` accessor is silently never bound; the reflection binder sets both. `required`/`init` work only through a
+  single public parameterized constructor, which `IOptions<T>` cannot create (it needs a parameterless one).
 - Only types visible to the call site are generated; binding through `object` or `Type` at runtime still needs reflection.
 - `.NET 11`: `[ConfigurationIgnore]` excludes a property from binding; binding an empty array to a constructor parameter no longer throws.
 - Trim and AOT guidance: [../aot/trimming-annotations-and-warnings.md](../aot/trimming-annotations-and-warnings.md).
@@ -298,5 +302,8 @@ The default binder uses reflection. The configuration binding generator rewrites
 - [What's new in .NET libraries for .NET 9](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-9/libraries)
 - [What's new in .NET libraries for .NET 11](https://learn.microsoft.com/en-us/dotnet/core/whats-new/dotnet-11/libraries)
 - [BackgroundService ExecuteAsync breaking change (.NET 10)](https://learn.microsoft.com/en-us/dotnet/core/compatibility/extensions/10.0/backgroundservice-executeasync-task)
+- [Configuration binding generator source: required and init-only properties](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Configuration.Binder/gen/Specs/Members/PropertySpec.cs)
+- [Configuration binding generator source: instantiation and Initialize methods](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Configuration.Binder/gen/Emitter/CoreBindingHelpers.cs)
+- [OptionsFactory source (Activator.CreateInstance)](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Options/src/OptionsFactory.cs)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

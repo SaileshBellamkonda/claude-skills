@@ -187,7 +187,7 @@ app.MapPost("/upload", async ([FromForm] string title, IFormFile file, Cancellat
 | API | Version | Use |
 |---|---|---|
 | `Results.Ok(...)` | 6 | Untyped `IResult`; hides the response type from the compiler |
-| `TypedResults.Ok(...)`, `NotFound()`, `Created(...)`, `NoContent()`, `Problem(...)`, `ValidationProblem(...)` | 7 | Concrete types (`Ok<T>`, `NotFound`, ...), visible to OpenAPI and unit tests |
+| `TypedResults.Ok(...)`, `NotFound()`, `Created(...)`, `NoContent()`, `Problem(...)`, `ValidationProblem(...)` | 7 | Concrete types (`Ok<T>`, `NotFound`, ...), visible to OpenAPI and unit tests; `Problem` declares no status (below) |
 | `Results<T1,T2,...>` | 7 | Union return type for several outcomes; metadata inferred for every member |
 | `TypedResults.InternalServerError(...)` | 9 | 500 as a typed result |
 | `TypedResults.ServerSentEvents(...)` | 10 | SSE stream, see below |
@@ -202,6 +202,12 @@ app.MapPost("/todos", async Task<Results<Created<Todo>, ValidationProblem>> (Cre
 
 - Prefer `TypedResults` with `Results<…>`; the declared union becomes the OpenAPI response set, so you rarely need
   `Produces<T>()`. Results without metadata (`RedirectHttpResult`, streams) need explicit `.Produces(status)`.
+- `TypedResults.Problem(...)` (`ProblemHttpResult`) adds no response metadata, because its status is chosen at run time:
+  `Problem(statusCode: 501)` in a `Results<…>` union documents nothing. Add `.ProducesProblem(StatusCodes.Status501NotImplemented)`
+  for every status it can return. `ValidationProblem` does declare 400.
+- A command that only queues work returns `202 Accepted`: `TypedResults.Accepted($"/jobs/{id}", job)` sets `Location`
+  to the status resource, and the body describes the current status (RFC 9110 asks a 202 to point to a status
+  monitor). Return `201 Created` only when the resource exists when the response is sent.
 - A returned `string` is `text/plain`; any other object is JSON; `IAsyncEnumerable<T>` streams a JSON array.
 - Redirect only to local URLs: `RedirectHttpResult.IsLocalUrl(url)` (`.NET 10`) before `Results.LocalRedirect`.
 - `Problem` and `ValidationProblem` accept `IEnumerable<KeyValuePair<string, object?>>` for extensions and errors (`.NET 9`).
@@ -313,6 +319,14 @@ app.MapGet("/ticks", (CancellationToken cancellationToken) =>
   proxy buffering. Prefer SignalR when you need bidirectional messaging or groups:
   [realtime-signalr-grpc.md](realtime-signalr-grpc.md).
 - `ASP.NET Core 11`: OpenAPI emits `itemSchema` for SSE endpoints.
+- Keepalive: proxies drop idle connections, and the SSE specification suggests a comment line about every 15 seconds.
+  `SseFormatter`, which `ServerSentEvents` uses, writes only `event`, `data`, `id` and `retry` fields, never comments:
+  after an idle interval yield a named heartbeat event the client does not listen for, or write `: keepalive` plus a
+  blank line from a custom result.
+- `SseItem<T>` has `EventId` and `ReconnectionInterval` (`retry`) as `init` properties. Set `EventId` only when the
+  server can replay from the `Last-Event-ID` request header. A stream that cannot replay omits ids (the browser then
+  sends no `Last-Event-ID`) and starts every connection with a snapshot or resync event, so a reconnecting client
+  replaces its state instead of assuming it missed nothing.
 
 ## Custom results
 
@@ -381,5 +395,11 @@ types) the way built-in typed results do.
 - [What's new in ASP.NET Core 9](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-9.0)
 - [What's new in ASP.NET Core 10](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-10.0)
 - [What's new in ASP.NET Core 11](https://learn.microsoft.com/en-us/aspnet/core/release-notes/aspnetcore-11)
+- [ProblemHttpResult source (metadata)](https://github.com/dotnet/aspnetcore/blob/main/src/Http/Http.Results/src/ProblemHttpResult.cs)
+- [Accepted result source (Location header)](https://github.com/dotnet/aspnetcore/blob/main/src/Http/Http.Results/src/Accepted.cs)
+- [SseItem source](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Net.ServerSentEvents/src/System/Net/ServerSentEvents/SseItem.cs)
+- [SseFormatter source](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Net.ServerSentEvents/src/System/Net/ServerSentEvents/SseFormatter.cs)
+- [HTML Standard: server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
+- [RFC 9110: 202 Accepted](https://www.rfc-editor.org/rfc/rfc9110#name-202-accepted)
 
 Verified against .NET SDK 11.0.100 documentation (C# 15, .NET 11) on 2026-12-02.

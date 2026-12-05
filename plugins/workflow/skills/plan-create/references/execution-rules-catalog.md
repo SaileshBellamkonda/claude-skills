@@ -73,7 +73,10 @@ not left half-filled. Rules are imperative one-liners a lane agent can follow wi
   most 50 characters, body wrapped at 72.
 - Stage by explicit path, never `git add -A` or `git add .`. Review `git diff --staged` before committing.
 - Commit messages and committed files never cite the plan: no plan paths, group or task keys, decision or requirement
-  ids.
+  ids. Cite an earlier commit by SHA when history matters.
+- Committed content stands alone: no link to, citation of, or build or test dependency on a git-ignored, local-only or
+  out-of-repo path (absolute paths, home directories, sibling clones). An external checkout is reached through a named
+  opt-in environment variable, and the test skips when it is unset.
 - Never push. Publishing is the user's act.
 ```
 

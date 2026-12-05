@@ -109,7 +109,8 @@ under Scripts. Write the marks `~` and `!` quoted (`--mark '~'`): an unquoted `~
   consult the advisor when the session has one, or the owner.
 - Keep unverified work small: at most `wip-groups` groups hold a `[~]`; verify or re-queue one older than `wip-age-days`.
 - Never delete with `rm -rf`; queue cleanup for the owner. Never name a branch exactly `track/worktree`.
-- Committed content never cites the plan. Append to `log.md` after every working session.
+- Committed content stands alone: no plan ids or paths, no local-only or out-of-repo paths; cite earlier commits by
+  SHA. Append to `log.md` after every working session.
 
 ## Routing (`references/`)
 

@@ -52,7 +52,7 @@ Give it the plan root, `02-target-structure.md`, the checklist below and the bri
 | Decisions | Is every `D<n>`, `P<n>` and `AS<n>` reflected in tasks? Does each assumption have a validate-by task and a break trigger? |
 | User gates | Is every task that needs the owner marked, with a default and a deadline group? |
 | Risk and Rollback | Does each group say how to undo it? Is the riskiest group early, where failure is cheap? |
-| Commit and scan hygiene | Do tasks avoid naming plan ids or paths in committed content? Is anything secret or personal in the plan files? |
+| Commit and scan hygiene | Do tasks avoid naming plan ids, plan paths or local-only paths (absolute, home, sibling clones) in committed content? Does a test that needs an external checkout use an opt-in environment variable and skip without it? Is anything secret or personal in the plan files? |
 | Gate | Does the rules file name a real gate, and does every Verify fit it? Were Verify counts written from a gate run, not predicted? |
 | Paths | Is every file a task edits listed in that task's Paths? |
 | Verify per clause | Does every requirement clause (each WHEN, WHILE or SHALL part) have a Verify that checks it? |

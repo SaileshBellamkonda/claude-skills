@@ -35,6 +35,10 @@ These rules bind every agent working this plan. The Owner may change them; recor
 - Only the coordinator commits, one commit per logical change, Conventional Commits: `<type>(<scope>): <imperative
   summary>` (50 characters, hard limit 72), then a blank line and a body wrapped at 72.
 - Commit messages and committed files never cite this plan, its folder, or any group, task, decision or requirement id.
+  Cite an earlier commit by SHA when history matters.
+- Committed content stands alone: no link to, citation of, or build or test dependency on a git-ignored, local-only or
+  out-of-repo path (absolute paths, home directories, sibling clones). An external checkout is reached through a named
+  opt-in environment variable, and the test skips when it is unset.
 - Never push, and never merge into a shared branch, unless the Owner says so in this session.
 - A lane agent proposes commits in its report (subject, body, exact paths); the coordinator reviews and applies them.
 

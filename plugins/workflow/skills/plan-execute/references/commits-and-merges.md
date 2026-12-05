@@ -41,6 +41,11 @@ summary at most 50 characters and hard limit 72, a blank line, a body wrapped at
 
 - Describe the change itself. Never cite the plan: no plan path, group or task key, decision or requirement id.
   Restate the idea instead. Committed files follow the same rule.
+- When history matters (a revert, a follow-up, a fix of an earlier change), cite the earlier commit by its SHA: every
+  clone resolves it, unlike a plan id or a local path.
+- Committed content stands alone: no link to, citation of, or build or test dependency on a git-ignored, local-only or
+  out-of-repo path (absolute paths, home directories, sibling clones). A stray one in the staged diff means stop and
+  restate it before committing.
 - One scope per commit: the project or product touched.
 
 ## Unasked commits by sub-agents

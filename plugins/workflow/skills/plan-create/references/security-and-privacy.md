@@ -1,14 +1,14 @@
 # Security and privacy
 
-What stays out of a plan set and what the plan keeps out of the repository: git-ignore, the committed-content boundary,
-secrets, untrusted research input and scratch output.
+What stays out of a plan set and what the plan keeps out of the repository: git-ignore, the committed-content boundary
+(no plan ids, no local-only paths, the enforcing scan), secrets, untrusted research input and scratch output.
 
 Applies to: Claude Code 2.1+ plan sets (plan.py 1.0.0)
 
 ## Contents
 
 - [The plan root is git-ignored](#the-plan-root-is-git-ignored)
-- [Committed content never cites the plan](#committed-content-never-cites-the-plan)
+- [Committed content stands alone](#committed-content-stands-alone)
 - [No secrets in plans](#no-secrets-in-plans)
 - [Untrusted research input](#untrusted-research-input)
 - [The plan root is a protected path](#the-plan-root-is-a-protected-path)
@@ -32,16 +32,27 @@ Because the root is ignored it does not exist in other worktrees. Plan tools and
 main checkout by absolute path, and lane agents receive what they need through the brief and the task, not by looking
 for the plan.
 
-## Committed content never cites the plan
+## Committed content stands alone
 
-Plans are scaffolding; the code, documents and history they produce must stand alone.
+Plans are scaffolding; the code, documents and history they produce must stand alone. A fresh clone on another machine
+holds only tracked files, so nothing committed may need anything else.
 
 - Committed files and commit messages contain no plan paths, no group or task keys, no `D<n>`, `P<n>`, `AS<n>`, `R<n>`
   or other plan ids, and no link to a plan file. Restate the idea in plain words instead.
-- Put this rule in the commit rules of the plan and in every task that writes documentation or comments.
-- The project's own scan (a test or a hook that greps tracked files) is the enforcing check; a plan's `forbidden-tokens`
-  block only keeps the plan files themselves clean (see
-  [execution-rules-catalog.md](execution-rules-catalog.md#forbidden-tokens)).
+- The same holds for every path that exists only on one machine: no link to, citation of, or build or test dependency
+  on a git-ignored, local-only or out-of-repo path. That covers absolute paths, home directories, sibling clones, the
+  plan root and scratch folders. When history matters, cite the earlier commit by its SHA, which every clone has.
+- A test or tool that needs an external checkout (a sibling repository, a spec folder, a corpus) reads its location
+  from a named, opt-in environment variable such as `CONTOSO_SPEC_DIR`, never from a baked-in path, and skips with a
+  reason that names the variable when it is unset. Document the variable where the test lives.
+- Put this rule in the commit rules of the plan and in every task that writes documentation, comments or tests.
+- The project's own scan (a test or a hook) is the enforcing check; a plan's `forbidden-tokens` block only keeps the
+  plan files themselves clean (see [execution-rules-catalog.md](execution-rules-catalog.md#forbidden-tokens)). When a
+  task writes or extends that scan:
+  - Enumerate files with `git ls-files`, never a disk walk: a walk also reads ignored and untracked files, so it reports
+    noise locally and misses nothing a clone would lack.
+  - Besides forbidden words and absolute paths, report relative links in Markdown whose target is not a tracked file.
+  - Report every allow-list exemption that matches no tracked file, so a stale exemption cannot hide a later leak.
 - A reviewer checks this as part of the checklist: see [review-and-premortem.md](review-and-premortem.md).
 
 ## No secrets in plans

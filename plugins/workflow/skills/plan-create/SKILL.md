@@ -81,7 +81,8 @@ Never renumber or reuse a key or id. **Small-change mode:** one group file, same
 
 ## Always-on rules (defaults; the project overrides them)
 
-- The plan root is git-ignored. Committed code, docs and commit messages never cite plan paths, keys or ids.
+- The plan root is git-ignored. Committed code, docs and commit messages never cite plan paths, keys or ids, and never
+  depend on a git-ignored or out-of-repo path (absolute, home directory, sibling clone).
 - Keys and ids are never renumbered or reused; a changed decision adds a new entry and marks the old one
   `(superseded by …)`. Keys are 3 digits unless `new --key-width` says otherwise.
 - Within a group every task names its predecessor in `Deps`; across groups only the closing key of a Needs group. Two

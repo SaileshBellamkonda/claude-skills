@@ -48,7 +48,8 @@ many of these have a check that names them.
 | A question dialog timed out and the planner proceeded on an unrecorded guess | Treat a timeout as unanswered: take the recommended default and record it as an `AS<n>` | [questions ledger](requirements-and-decisions.md#questions-ledger) |
 | A design fork was decided inside a worktree | Lane agents write a STOP marker and return; the coordinator amends the plan and records a `D<n>` | [start rule](execution-rules-catalog.md#start-and-merge) |
 | Stale premises: the task named a path or symbol that had since moved | Re-verify premises against the live tree at dispatch and correct them in place with a date | [Ready and Done](group-and-task-format.md#definition-of-ready-and-done) |
-| Plan ids and plan paths leaked into code comments, docs and commit messages | Restate the idea in plain words; keep the rule in the commit rules and in doc-writing tasks | [committed content](security-and-privacy.md#committed-content-never-cites-the-plan) |
+| Plan ids and plan paths leaked into code comments, docs and commit messages | Restate the idea in plain words; keep the rule in the commit rules and in doc-writing tasks | [committed content](security-and-privacy.md#committed-content-stands-alone) |
+| A committed test or doc pointed at a sibling clone or a home-directory path and broke in every other clone | Reach external checkouts through a named opt-in environment variable and skip when it is unset; the scan reads `git ls-files` and flags absolute paths and links to untracked targets | [committed content](security-and-privacy.md#committed-content-stands-alone) |
 
 ## Parallel lanes and merging
 

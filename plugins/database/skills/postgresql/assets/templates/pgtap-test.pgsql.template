@@ -1,0 +1,121 @@
+-- pgtap-test.pgsql - pgTAP tests for the sales schema: structure, privileges, routines, errors, audit columns.
+-- Copy, drop .template, rename. Needs CREATE EXTENSION pgtap; run with psql or pg_prove as a superuser or
+-- the schema owner. Everything runs in one transaction that is rolled back, so the database is unchanged.
+-- ====================================================================================================
+-- Sales Tests - Unit tests for the sales schema and its API routines
+-- Purpose:        Proves the tables, keys, privileges, routine behaviour, SQLSTATEs and audit stamping.
+-- Version:        1.0.0
+-- Dependencies:   audit-foundation.pgsql, schema-script.pgsql, query-function.pgsql,
+--                 write-procedure.pgsql; extension pgtap
+-- Last Updated:   2026-12-06
+-- ====================================================================================================
+BEGIN;
+
+SELECT plan(20);
+
+-- ----------------------------------------------------------------------------------------------------
+-- Structure
+-- ----------------------------------------------------------------------------------------------------
+SELECT has_table('sales', 'orders', 'sales.orders exists');
+SELECT col_type_is('sales', 'orders', 'id', 'uuid', 'orders.id is a UUID');
+SELECT col_type_is('sales', 'orders', 'created_at', 'timestamp with time zone', 'orders.created_at is timestamptz');
+SELECT fk_ok('sales', 'orders', 'customer_id', 'sales', 'customers', 'id', 'orders.customer_id references customers.id');
+SELECT has_index('sales', 'orders', 'idx_orders_customer_id', 'the FK column customer_id is indexed');
+SELECT has_trigger('sales', 'orders', 'tr_orders_audit_columns', 'orders has the audit trigger');
+
+-- ----------------------------------------------------------------------------------------------------
+-- Privileges: API routines are definer, owned by contoso_owner, executable by contoso_app, not by PUBLIC
+-- ----------------------------------------------------------------------------------------------------
+SELECT is_definer('sales', 'fn_get_order', ARRAY['uuid', 'boolean'], 'fn_get_order is SECURITY DEFINER');
+SELECT function_owner_is('sales', 'fn_get_order', ARRAY['uuid', 'boolean'], 'contoso_owner', 'fn_get_order is owned by contoso_owner');
+SELECT ok(
+	has_function_privilege('contoso_app', 'sales.fn_get_order(uuid, boolean)', 'EXECUTE'),
+	'contoso_app can execute fn_get_order'
+);
+SELECT ok(
+	NOT has_function_privilege('public', 'sales.fn_get_order(uuid, boolean)', 'EXECUTE'),
+	'PUBLIC cannot execute fn_get_order'
+);
+SELECT ok(
+	NOT has_table_privilege('contoso_app', 'sales.orders', 'SELECT'),
+	'contoso_app has no direct SELECT on sales.orders'
+);
+SELECT ok(
+	NOT has_function_privilege('contoso_app', 'audit.sp_record_row_access(text, text, jsonb[])', 'EXECUTE'),
+	'contoso_app cannot call the internal audit procedure'
+);
+
+-- ----------------------------------------------------------------------------------------------------
+-- Fixture: one customer, created as the test runner
+-- ----------------------------------------------------------------------------------------------------
+INSERT INTO sales.customers (id, email, name)
+VALUES ('01938a6e-0000-7000-8000-000000000001', 'buyer@contoso.example', 'Contoso Buyer');
+
+-- ----------------------------------------------------------------------------------------------------
+-- Behaviour: create, read, update, errors
+-- ----------------------------------------------------------------------------------------------------
+SELECT lives_ok(
+	$$CALL sales.sp_create_order('01938a6e-0000-7000-8000-000000000001', 42.50, '{"channel": "web"}', NULL, NULL)$$,
+	'sp_create_order succeeds for an active customer'
+);
+
+SELECT is(
+	(SELECT count(*)::int FROM sales.orders AS o WHERE o.customer_id = '01938a6e-0000-7000-8000-000000000001'),
+	1,
+	'sp_create_order inserted one order'
+);
+
+SELECT throws_ok(
+	$$CALL sales.sp_create_order('00000000-0000-0000-0000-000000000000', 1, '{}', NULL, NULL)$$,
+	'P0002',
+	NULL,
+	'sp_create_order raises no_data_found for an unknown customer'
+);
+
+SELECT throws_ok(
+	format(
+		'CALL sales.sp_update_order_status(%L, %L, NULL)',
+		(SELECT o.id FROM sales.orders AS o WHERE o.customer_id = '01938a6e-0000-7000-8000-000000000001'),
+		'lost'
+	),
+	'23514',
+	NULL,
+	'an unknown status violates chk_orders_status'
+);
+
+SELECT is(
+	(SELECT count(*)::int FROM sales.fn_get_order(
+		(SELECT o.id FROM sales.orders AS o WHERE o.customer_id = '01938a6e-0000-7000-8000-000000000001'))),
+	1,
+	'fn_get_order returns the order'
+);
+
+SELECT is(
+	(SELECT count(*)::int FROM audit.row_access AS ra WHERE ra.table_schema = 'sales' AND ra.table_name = 'orders'),
+	1,
+	'fn_get_order recorded one row access'
+);
+
+-- ----------------------------------------------------------------------------------------------------
+-- Audit columns: the trigger stamps updated_by from app.user
+-- ----------------------------------------------------------------------------------------------------
+SELECT set_config('app.user', 'tester@contoso.example', true);
+
+SELECT lives_ok(
+	format(
+		'CALL sales.sp_update_order_status(%L, %L, NULL)',
+		(SELECT o.id FROM sales.orders AS o WHERE o.customer_id = '01938a6e-0000-7000-8000-000000000001'),
+		'paid'
+	),
+	'sp_update_order_status moves the order to paid'
+);
+
+SELECT is(
+	(SELECT o.updated_by FROM sales.orders AS o WHERE o.customer_id = '01938a6e-0000-7000-8000-000000000001'),
+	'tester@contoso.example',
+	'updated_by comes from app.user'
+);
+
+SELECT * FROM finish();
+
+ROLLBACK;

@@ -1,0 +1,209 @@
+-- audit-foundation.pgsql - Roles, the audit schema, the audit-column trigger function and row-access auditing.
+-- Copy, drop .template, rename. Run first, before any domain schema script.
+-- ====================================================================================================
+-- Audit Schema - Shared audit infrastructure for every domain schema
+-- Purpose:        Creates the routine-owner and application roles, the audit schema, the actor function,
+--                 the audit-column trigger function, and the row-access table and procedure that query
+--                 functions call.
+-- Version:        1.0.0
+-- Dependencies:   PostgreSQL 18 or later (uuidv7); run as a role that can create roles and schemas
+-- Last Updated:   2026-12-06
+-- ====================================================================================================
+
+-- ====================================================================================================
+-- Dependency Verification
+-- ====================================================================================================
+DO $$
+BEGIN
+	IF current_setting('server_version_num')::int < 180000 THEN
+		RAISE EXCEPTION 'The audit schema requires PostgreSQL 18 or later.'
+			USING ERRCODE = 'feature_not_supported',
+				DETAIL = format('server_version is %s', current_setting('server_version'));
+	END IF;
+END
+$$;
+
+-- ====================================================================================================
+-- Roles
+-- Purpose: contoso_owner owns every schema object and every SECURITY DEFINER routine; it cannot log in.
+--          contoso_app is the group role the application's login roles join; it gets EXECUTE only.
+-- ====================================================================================================
+DO $$
+BEGIN
+	IF to_regrole('contoso_owner') IS NULL THEN
+		CREATE ROLE contoso_owner NOLOGIN;
+	END IF;
+	IF to_regrole('contoso_app') IS NULL THEN
+		CREATE ROLE contoso_app NOLOGIN;
+	END IF;
+END
+$$;
+
+COMMENT ON ROLE contoso_owner
+	IS 'Owns the schemas, tables and SECURITY DEFINER routines. NOLOGIN; never a superuser.';
+COMMENT ON ROLE contoso_app
+	IS 'Group role for application logins. Holds USAGE on API schemas and EXECUTE on API routines only.';
+
+-- Routines created by the script runner or by contoso_owner are not executable by PUBLIC.
+ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE contoso_owner REVOKE EXECUTE ON ROUTINES FROM PUBLIC;
+
+-- ====================================================================================================
+-- Schema:  audit
+-- Purpose: Audit helpers shared by every domain schema. Not granted to contoso_app.
+-- ====================================================================================================
+CREATE SCHEMA IF NOT EXISTS audit AUTHORIZATION contoso_owner;
+ALTER SCHEMA audit OWNER TO contoso_owner;
+
+COMMENT ON SCHEMA audit
+	IS 'Shared audit helpers: actor resolution, audit-column trigger function, row-access auditing.';
+
+-- ====================================================================================================
+-- Function:   audit.get_actor
+-- Purpose:    Resolves who is acting: the end user the application set with
+--             set_config('app.user', ..., true), else application_name, else the login role.
+-- Returns:    TEXT, never NULL.
+-- Usage:      Column defaults of created_by / updated_by and the audit-column trigger function.
+-- ====================================================================================================
+CREATE OR REPLACE FUNCTION audit.get_actor()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+RETURN COALESCE(
+	NULLIF(current_setting('app.user', true), ''),
+	NULLIF(current_setting('application_name', true), ''),
+	session_user::TEXT
+);
+
+ALTER FUNCTION audit.get_actor() OWNER TO contoso_owner;
+COMMENT ON FUNCTION audit.get_actor()
+	IS 'Acting user: app.user (set per transaction), else application_name, else session_user.';
+
+-- ====================================================================================================
+-- Function:   audit.set_audit_columns
+-- Purpose:    Sets updated_at and updated_by before a row update unless the statement set them itself.
+-- Returns:    TRIGGER (the modified NEW row).
+-- Usage:      BEFORE UPDATE ... FOR EACH ROW WHEN (OLD.* IS DISTINCT FROM NEW.*) on every mutable table.
+--             SECURITY INVOKER on purpose: it touches only the row being updated.
+-- ====================================================================================================
+CREATE OR REPLACE FUNCTION audit.set_audit_columns()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $BODY$
+BEGIN
+	IF NEW.updated_at IS NOT DISTINCT FROM OLD.updated_at THEN
+		NEW.updated_at := now();
+	END IF;
+
+	IF NEW.updated_by IS NOT DISTINCT FROM OLD.updated_by THEN
+		NEW.updated_by := audit.get_actor();
+	END IF;
+
+	RETURN NEW;
+END;
+$BODY$;
+
+ALTER FUNCTION audit.set_audit_columns() OWNER TO contoso_owner;
+COMMENT ON FUNCTION audit.set_audit_columns()
+	IS 'BEFORE UPDATE trigger function: stamps updated_at and updated_by unless the statement set them.';
+
+-- ====================================================================================================
+-- Table:   audit.row_access
+-- Purpose: One row per (table, primary key) that a query function returned: first and last access.
+-- Columns:
+--      table_schema  - Schema of the accessed table (TEXT, 1-63 chars)
+--      table_name    - Name of the accessed table (TEXT, 1-63 chars)
+--      primary_key   - Primary key of the accessed row as JSONB, e.g. {"id": "..."}
+--      created_at    - First access (TIMESTAMPTZ, default now())
+--      created_by    - First accessor (TEXT, default audit.get_actor())
+--      updated_at    - Last access (TIMESTAMPTZ, default now())
+--      updated_by    - Last accessor (TEXT, default audit.get_actor())
+-- Constraints:
+--      pk_row_access                - Primary key on (table_schema, table_name, primary_key)
+--      chk_row_access_table_schema  - table_schema is 1-63 characters
+--      chk_row_access_table_name    - table_name is 1-63 characters
+--      chk_row_access_primary_key   - primary_key is a JSON object
+-- ====================================================================================================
+CREATE TABLE IF NOT EXISTS audit.row_access (
+	table_schema	TEXT			NOT NULL,
+	table_name		TEXT			NOT NULL,
+	primary_key		JSONB			NOT NULL,
+	created_at		TIMESTAMPTZ		NOT NULL DEFAULT now(),
+	created_by		TEXT			NOT NULL DEFAULT audit.get_actor(),
+	updated_at		TIMESTAMPTZ		NOT NULL DEFAULT now(),
+	updated_by		TEXT			NOT NULL DEFAULT audit.get_actor(),
+
+	CONSTRAINT pk_row_access				PRIMARY KEY (table_schema, table_name, primary_key),
+	CONSTRAINT chk_row_access_table_schema	CHECK (char_length(table_schema) BETWEEN 1 AND 63),
+	CONSTRAINT chk_row_access_table_name	CHECK (char_length(table_name) BETWEEN 1 AND 63),
+	CONSTRAINT chk_row_access_primary_key	CHECK (jsonb_typeof(primary_key) = 'object')
+);
+
+ALTER TABLE audit.row_access OWNER TO contoso_owner;
+
+COMMENT ON TABLE audit.row_access
+	IS 'Row-access audit: first and last access per (table, primary key), written by audit.sp_record_row_access.';
+COMMENT ON COLUMN audit.row_access.table_schema IS 'Schema of the accessed table.';
+COMMENT ON COLUMN audit.row_access.table_name IS 'Name of the accessed table.';
+COMMENT ON COLUMN audit.row_access.primary_key IS 'Primary key of the accessed row as a JSON object.';
+COMMENT ON COLUMN audit.row_access.created_at IS 'First access.';
+COMMENT ON COLUMN audit.row_access.created_by IS 'First accessor, from audit.get_actor().';
+COMMENT ON COLUMN audit.row_access.updated_at IS 'Last access.';
+COMMENT ON COLUMN audit.row_access.updated_by IS 'Last accessor, from audit.get_actor().';
+COMMENT ON CONSTRAINT pk_row_access ON audit.row_access IS 'One row per accessed (table, primary key).';
+COMMENT ON CONSTRAINT chk_row_access_table_schema ON audit.row_access IS 'Schema names are 1-63 characters.';
+COMMENT ON CONSTRAINT chk_row_access_table_name ON audit.row_access IS 'Table names are 1-63 characters.';
+COMMENT ON CONSTRAINT chk_row_access_primary_key ON audit.row_access IS 'The primary key is a JSON object.';
+
+-- ====================================================================================================
+-- Trigger:  tr_row_access_audit_columns
+-- Purpose:  Stamps updated_at and updated_by on every changed row.
+-- Usage:    BEFORE UPDATE on audit.row_access, calls audit.set_audit_columns().
+-- ====================================================================================================
+CREATE OR REPLACE TRIGGER tr_row_access_audit_columns
+	BEFORE UPDATE ON audit.row_access
+	FOR EACH ROW
+	WHEN (OLD.* IS DISTINCT FROM NEW.*)
+	EXECUTE FUNCTION audit.set_audit_columns();
+
+COMMENT ON TRIGGER tr_row_access_audit_columns ON audit.row_access
+	IS 'Stamps updated_at and updated_by before a changed row is written.';
+
+-- ====================================================================================================
+-- Procedure:  audit.sp_record_row_access
+-- Purpose:    Records that the caller read the given rows: inserts first access, refreshes last access.
+-- Parameters:
+--      p_table_schema  - Schema of the table read (TEXT)
+--      p_table_name    - Table read (TEXT)
+--      p_primary_keys  - Primary keys of the rows returned (JSONB[]); NULL or empty records nothing
+-- Notes:      Called by query functions, never by the application: no EXECUTE grant to contoso_app.
+-- ====================================================================================================
+CREATE OR REPLACE PROCEDURE audit.sp_record_row_access(
+	p_table_schema	TEXT,
+	p_table_name	TEXT,
+	p_primary_keys	JSONB[]
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = audit, pg_temp
+AS $BODY$
+BEGIN
+	IF p_primary_keys IS NULL OR cardinality(p_primary_keys) = 0 THEN
+		RETURN;
+	END IF;
+
+	-- DISTINCT: ON CONFLICT DO UPDATE cannot touch the same row twice in one statement.
+	INSERT INTO audit.row_access (table_schema, table_name, primary_key)
+	SELECT DISTINCT p_table_schema, p_table_name, k.primary_key
+	FROM unnest(p_primary_keys) AS k(primary_key)
+	ON CONFLICT (table_schema, table_name, primary_key) DO UPDATE
+	SET updated_at = now(),
+		updated_by = audit.get_actor();
+END;
+$BODY$;
+
+ALTER PROCEDURE audit.sp_record_row_access(TEXT, TEXT, JSONB[]) OWNER TO contoso_owner;
+REVOKE ALL ON PROCEDURE audit.sp_record_row_access(TEXT, TEXT, JSONB[]) FROM PUBLIC;
+
+COMMENT ON PROCEDURE audit.sp_record_row_access(TEXT, TEXT, JSONB[])
+	IS 'Records first and last access for each returned row. Internal: called by query functions only.';

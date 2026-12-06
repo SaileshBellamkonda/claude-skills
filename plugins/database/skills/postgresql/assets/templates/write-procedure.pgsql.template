@@ -1,0 +1,160 @@
+-- write-procedure.pgsql - Write API: SECURITY DEFINER procedures that return values through INOUT parameters.
+-- Copy, drop .template, rename. Runs after schema-script.pgsql; safe to re-run.
+-- ====================================================================================================
+-- Sales Write Procedures - Write API of the sales schema
+-- Purpose:        sp_create_order (insert), sp_update_order_status (state change) and sp_update_customer
+--                 (partial update). Each call is atomic on its own: no COMMIT or ROLLBACK inside.
+-- Version:        1.0.0
+-- Dependencies:   schema-script.pgsql (sales.customers, sales.orders)
+-- Last Updated:   2026-12-06
+-- ====================================================================================================
+
+-- ====================================================================================================
+-- Dependency Verification
+-- ====================================================================================================
+DO $$
+BEGIN
+	IF to_regclass('sales.customers') IS NULL OR to_regclass('sales.orders') IS NULL THEN
+		RAISE EXCEPTION 'Tables sales.customers and sales.orders must exist. Run schema-script.pgsql first.'
+			USING ERRCODE = 'undefined_table';
+	END IF;
+END
+$$;
+
+-- ====================================================================================================
+-- Procedure:  sales.sp_create_order
+-- Purpose:    Creates an order for an active customer.
+-- Parameters:
+--      p_customer_id  - Ordering customer (UUID)
+--      p_total        - Order total, zero or more (NUMERIC)
+--      p_metadata     - Free-form attributes (JSONB object, default '{}')
+--      p_id           - OUT: id of the new order (INOUT UUID, pass NULL)
+--      p_status       - OUT: status of the new order (INOUT TEXT, pass NULL)
+-- Errors:     P0002 no_data_found when the customer does not exist or is inactive.
+-- ====================================================================================================
+CREATE OR REPLACE PROCEDURE sales.sp_create_order(
+	p_customer_id	UUID,
+	p_total			NUMERIC,
+	p_metadata		JSONB DEFAULT '{}',
+	INOUT p_id		UUID DEFAULT NULL,
+	INOUT p_status	TEXT DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = sales, pg_temp
+AS $BODY$
+BEGIN
+	-- FOR KEY SHARE: the customer cannot be deleted or re-keyed until this transaction ends.
+	PERFORM 1
+	FROM sales.customers AS c
+	WHERE c.id = p_customer_id
+		AND c.is_active
+	FOR KEY SHARE;
+
+	IF NOT FOUND THEN
+		RAISE EXCEPTION 'No active customer with the given id.'
+			USING ERRCODE = 'no_data_found',
+				DETAIL = format('customer_id = %s', p_customer_id);
+	END IF;
+
+	INSERT INTO sales.orders (customer_id, total, metadata)
+	VALUES (p_customer_id, p_total, COALESCE(p_metadata, '{}'))
+	RETURNING id, status
+	INTO p_id, p_status;
+END;
+$BODY$;
+
+ALTER PROCEDURE sales.sp_create_order(UUID, NUMERIC, JSONB, UUID, TEXT) OWNER TO contoso_owner;
+REVOKE ALL ON PROCEDURE sales.sp_create_order(UUID, NUMERIC, JSONB, UUID, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON PROCEDURE sales.sp_create_order(UUID, NUMERIC, JSONB, UUID, TEXT) TO contoso_app;
+
+COMMENT ON PROCEDURE sales.sp_create_order(UUID, NUMERIC, JSONB, UUID, TEXT)
+	IS 'Creates an order for an active customer; returns its id and status. P0002 when the customer is missing.';
+
+-- ====================================================================================================
+-- Procedure:  sales.sp_update_order_status
+-- Purpose:    Moves an active order to a new status.
+-- Parameters:
+--      p_id          - Order id (UUID)
+--      p_status      - New status: pending, paid, shipped or cancelled (TEXT)
+--      p_updated_at  - OUT: the order's new updated_at (INOUT TIMESTAMPTZ, pass NULL)
+-- Errors:     P0002 no_data_found when the order does not exist or is inactive;
+--             23514 check_violation when the status is not allowed.
+-- ====================================================================================================
+CREATE OR REPLACE PROCEDURE sales.sp_update_order_status(
+	p_id				UUID,
+	p_status			TEXT,
+	INOUT p_updated_at	TIMESTAMPTZ DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = sales, pg_temp
+AS $BODY$
+BEGIN
+	-- Target columns in SET are never qualified; the alias qualifies the right-hand side and WHERE.
+	UPDATE sales.orders AS o
+	SET status = p_status
+	WHERE o.id = p_id
+		AND o.is_active
+	RETURNING o.updated_at
+	INTO p_updated_at;
+
+	IF NOT FOUND THEN
+		RAISE EXCEPTION 'No active order with the given id.'
+			USING ERRCODE = 'no_data_found',
+				DETAIL = format('order_id = %s', p_id);
+	END IF;
+END;
+$BODY$;
+
+ALTER PROCEDURE sales.sp_update_order_status(UUID, TEXT, TIMESTAMPTZ) OWNER TO contoso_owner;
+REVOKE ALL ON PROCEDURE sales.sp_update_order_status(UUID, TEXT, TIMESTAMPTZ) FROM PUBLIC;
+GRANT EXECUTE ON PROCEDURE sales.sp_update_order_status(UUID, TEXT, TIMESTAMPTZ) TO contoso_app;
+
+COMMENT ON PROCEDURE sales.sp_update_order_status(UUID, TEXT, TIMESTAMPTZ)
+	IS 'Sets the status of an active order; returns the new updated_at. P0002 when the order is missing.';
+
+-- ====================================================================================================
+-- Procedure:  sales.sp_update_customer
+-- Purpose:    Partial update of an active customer: NULL leaves a column unchanged.
+-- Parameters:
+--      p_id          - Customer id (UUID)
+--      p_name        - New display name, or NULL to keep (TEXT, default NULL)
+--      p_email       - New e-mail, or NULL to keep (TEXT, default NULL)
+--      p_updated_at  - OUT: the customer's new updated_at (INOUT TIMESTAMPTZ, pass NULL)
+-- Errors:     P0002 no_data_found when the customer does not exist or is inactive;
+--             23505 unique_violation when the e-mail belongs to another active customer.
+-- ====================================================================================================
+CREATE OR REPLACE PROCEDURE sales.sp_update_customer(
+	p_id				UUID,
+	p_name				TEXT DEFAULT NULL,
+	p_email				TEXT DEFAULT NULL,
+	INOUT p_updated_at	TIMESTAMPTZ DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = sales, pg_temp
+AS $BODY$
+BEGIN
+	UPDATE sales.customers AS c
+	SET name = COALESCE(p_name, c.name),
+		email = COALESCE(p_email, c.email)
+	WHERE c.id = p_id
+		AND c.is_active
+	RETURNING c.updated_at
+	INTO p_updated_at;
+
+	IF NOT FOUND THEN
+		RAISE EXCEPTION 'No active customer with the given id.'
+			USING ERRCODE = 'no_data_found',
+				DETAIL = format('customer_id = %s', p_id);
+	END IF;
+END;
+$BODY$;
+
+ALTER PROCEDURE sales.sp_update_customer(UUID, TEXT, TEXT, TIMESTAMPTZ) OWNER TO contoso_owner;
+REVOKE ALL ON PROCEDURE sales.sp_update_customer(UUID, TEXT, TEXT, TIMESTAMPTZ) FROM PUBLIC;
+GRANT EXECUTE ON PROCEDURE sales.sp_update_customer(UUID, TEXT, TEXT, TIMESTAMPTZ) TO contoso_app;
+
+COMMENT ON PROCEDURE sales.sp_update_customer(UUID, TEXT, TEXT, TIMESTAMPTZ)
+	IS 'Partial update of an active customer (NULL keeps a column); returns the new updated_at.';

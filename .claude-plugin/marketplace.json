@@ -21,6 +21,11 @@
       "description": "Skill for writing, reviewing and debugging Rust code and Cargo projects"
     },
     {
+      "name": "database",
+      "source": "./plugins/database",
+      "description": "Skills for databases: PostgreSQL schema scripts, SQL, PL/pgSQL, security, testing and operations"
+    },
+    {
       "name": "workflow",
       "source": "./plugins/workflow",
       "description": "Skills for creating and executing implementation plans"

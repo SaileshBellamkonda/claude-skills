@@ -1,0 +1,11 @@
+{
+  "name": "database",
+  "description": "Skills for databases: PostgreSQL schema scripts, SQL, PL/pgSQL, security, testing and operations",
+  "version": "0.1.0",
+  "author": {
+    "name": "Sailesh Bellamkonda"
+  },
+  "homepage": "https://github.com/SaileshBellamkonda/claude-skills",
+  "repository": "https://github.com/SaileshBellamkonda/claude-skills",
+  "license": "Apache-2.0"
+}

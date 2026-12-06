@@ -1,0 +1,13 @@
+{
+  "pg_version": 19,
+  "identifier_case": "lower",
+  "function_case": "lower",
+  "uuid_default": "auto",
+  "header_style": "doc",
+  "require_comments": true,
+  "require_audit_columns": true,
+  "require_row_access_audit": true,
+  "security_definer": "required",
+  "test_framework": "pgtap",
+  "disable": []
+}

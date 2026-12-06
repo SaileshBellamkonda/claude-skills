@@ -1,0 +1,79 @@
+-- migration.pgsql - Online schema change: lock_timeout, ADD COLUMN, NOT VALID then VALIDATE, CONCURRENTLY index.
+-- Copy, drop .template, rename. Run with psql in autocommit mode (no --single-transaction): CREATE INDEX
+-- CONCURRENTLY cannot run inside a transaction block. Safe to re-run.
+-- ====================================================================================================
+-- Sales Migration 0002 - Track shipping time on orders
+-- Purpose:        Adds sales.orders.shipped_at, a CHECK that shipped orders carry it, and an index for
+--                 the shipped-orders report, without blocking writers for longer than lock_timeout.
+-- Version:        1.0.0
+-- Dependencies:   schema-script.pgsql (sales.orders)
+-- Last Updated:   2026-12-06
+-- ====================================================================================================
+
+-- Fail fast instead of queueing behind a long transaction (and blocking everyone queued behind us).
+SET lock_timeout = '5s';
+SET statement_timeout = '15min';
+
+-- ====================================================================================================
+-- Dependency Verification
+-- ====================================================================================================
+DO $$
+BEGIN
+	IF to_regclass('sales.orders') IS NULL THEN
+		RAISE EXCEPTION 'Table sales.orders must exist. Run schema-script.pgsql first.'
+			USING ERRCODE = 'undefined_table';
+	END IF;
+END
+$$;
+
+-- ====================================================================================================
+-- Column:  sales.orders.shipped_at
+-- Purpose: When the order shipped. Nullable with no default: adding it rewrites nothing.
+-- ====================================================================================================
+ALTER TABLE sales.orders ADD COLUMN IF NOT EXISTS shipped_at TIMESTAMPTZ NULL;
+
+COMMENT ON COLUMN sales.orders.shipped_at IS 'When the order shipped; set together with status = shipped.';
+
+-- ====================================================================================================
+-- Constraint:  chk_orders_shipped_at
+-- Purpose:     Shipped orders carry shipped_at. Added NOT VALID (no table scan under the strong lock),
+--              then validated under SHARE UPDATE EXCLUSIVE, which lets reads and writes continue.
+-- ====================================================================================================
+DO $$
+BEGIN
+	IF NOT EXISTS (
+		SELECT 1
+		FROM pg_catalog.pg_constraint AS con
+		WHERE con.conrelid = 'sales.orders'::regclass
+			AND con.conname = 'chk_orders_shipped_at'
+	) THEN
+		ALTER TABLE sales.orders
+			ADD CONSTRAINT chk_orders_shipped_at CHECK (status <> 'shipped' OR shipped_at IS NOT NULL) NOT VALID;
+	END IF;
+END
+$$;
+
+-- Backfill rows the new rule would reject before validating (batch large tables by id range).
+UPDATE sales.orders AS o
+SET shipped_at = o.updated_at
+WHERE o.status = 'shipped'
+	AND o.shipped_at IS NULL;
+
+ALTER TABLE sales.orders VALIDATE CONSTRAINT chk_orders_shipped_at;
+
+COMMENT ON CONSTRAINT chk_orders_shipped_at ON sales.orders IS 'A shipped order has shipped_at.';
+
+-- ====================================================================================================
+-- Index:   idx_orders_shipped_at
+-- Purpose: Shipped-orders report by ship time. Built CONCURRENTLY: writers are not blocked.
+-- Notes:   A failed concurrent build leaves an INVALID index that IF NOT EXISTS then skips. Check
+--          pg_index.indisvalid for it and DROP INDEX CONCURRENTLY it before re-running.
+-- ====================================================================================================
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_orders_shipped_at ON sales.orders (shipped_at)
+WHERE
+	shipped_at IS NOT NULL;
+
+COMMENT ON INDEX sales.idx_orders_shipped_at IS 'Shipped orders by shipped_at, for the shipping report.';
+
+RESET statement_timeout;
+RESET lock_timeout;

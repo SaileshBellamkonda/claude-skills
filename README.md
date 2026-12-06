@@ -9,6 +9,7 @@ A [Claude Code plugin marketplace](https://code.claude.com/docs/en/plugin-market
 | `dotnet` | `csharp`, `msbuild`, `razor` | .NET SDK 10.0.100 or later |
 | `node-ts` | `typescript`, `nodejs`, `pnpm`, `oxlint`, `vitest`, `vite`, `tsdown`, `ts-toolchain` | Node.js 24 or later |
 | `rust` | `rust` | rustup with cargo 1.85 or later, bash |
+| `database` | `postgresql` | Python 3.10 or later; bash and Docker or Podman for `check-sql.sh` |
 | `workflow` | `plan-create`, `plan-execute` | Python 3.10 or later, git 2.5 or later |
 | `skill-tools` | `skill-authoring` | Python 3.10 or later |
 

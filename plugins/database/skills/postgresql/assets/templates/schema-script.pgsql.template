@@ -1,0 +1,217 @@
+-- schema-script.pgsql - A domain schema: dependency check, schema, mutable tables with audit columns, indexes.
+-- Copy, drop .template, rename. Runs after audit-foundation.pgsql; safe to re-run.
+-- ====================================================================================================
+-- Sales Schema - Customers and orders for MyProduct
+-- Purpose:        Creates the sales schema with customers and orders, their constraints, indexes, audit
+--                 triggers and comments. Routines live in their own scripts.
+-- Version:        1.0.0
+-- Dependencies:   audit-foundation.pgsql (roles contoso_owner and contoso_app, schema audit,
+--                 audit.get_actor(), audit.set_audit_columns()); PostgreSQL 18 or later
+-- Last Updated:   2026-12-06
+-- ====================================================================================================
+
+-- ====================================================================================================
+-- Dependency Verification
+-- ====================================================================================================
+DO $$
+BEGIN
+	IF current_setting('server_version_num')::int < 180000 THEN
+		RAISE EXCEPTION 'The sales schema requires PostgreSQL 18 or later.'
+			USING ERRCODE = 'feature_not_supported';
+	END IF;
+
+	IF to_regrole('contoso_owner') IS NULL OR to_regrole('contoso_app') IS NULL THEN
+		RAISE EXCEPTION 'Roles contoso_owner and contoso_app must exist. Run audit-foundation.pgsql first.'
+			USING ERRCODE = 'undefined_object';
+	END IF;
+
+	IF to_regprocedure('audit.get_actor()') IS NULL OR to_regprocedure('audit.set_audit_columns()') IS NULL THEN
+		RAISE EXCEPTION 'The audit helpers must exist. Run audit-foundation.pgsql first.'
+			USING ERRCODE = 'undefined_function';
+	END IF;
+END
+$$;
+
+-- ====================================================================================================
+-- Schema:  sales
+-- Purpose: Customers and orders. contoso_app gets USAGE so it can call the API routines.
+-- ====================================================================================================
+CREATE SCHEMA IF NOT EXISTS sales AUTHORIZATION contoso_owner;
+ALTER SCHEMA sales OWNER TO contoso_owner;
+GRANT USAGE ON SCHEMA sales TO contoso_app;
+
+COMMENT ON SCHEMA sales
+	IS 'Customers and orders. Reached through fn_ and sp_ routines only; no table grants to contoso_app.';
+
+-- ====================================================================================================
+-- Table:   sales.customers
+-- Purpose: Customers that can place orders.
+-- Columns:
+--      id          - Primary key (UUID, default uuidv7())
+--      email       - Contact e-mail (TEXT, 3-320 chars); unique among active customers, case-insensitive
+--      name        - Display name (TEXT, 1-200 chars)
+--      metadata    - Free-form attributes (JSONB object, default '{}')
+--      is_active   - Soft-delete flag (BOOLEAN, default TRUE)
+--      created_at  - Insert time (TIMESTAMPTZ, default now())
+--      created_by  - Inserting actor (TEXT, default audit.get_actor())
+--      updated_at  - Last update time (TIMESTAMPTZ, set by trigger)
+--      updated_by  - Last updating actor (TEXT, set by trigger)
+-- Constraints:
+--      pk_customers           - Primary key on id
+--      chk_customers_email    - email is 3-320 characters and contains @
+--      chk_customers_name     - name is 1-200 characters
+--      chk_customers_metadata - metadata is a JSON object
+-- ====================================================================================================
+CREATE TABLE IF NOT EXISTS sales.customers (
+	id				UUID			NOT NULL DEFAULT uuidv7(),
+	email			TEXT			NOT NULL,
+	name			TEXT			NOT NULL,
+	metadata		JSONB			NOT NULL DEFAULT '{}',
+	is_active		BOOLEAN			NOT NULL DEFAULT TRUE,
+	created_at		TIMESTAMPTZ		NOT NULL DEFAULT now(),
+	created_by		TEXT			NOT NULL DEFAULT audit.get_actor(),
+	updated_at		TIMESTAMPTZ		NOT NULL DEFAULT now(),
+	updated_by		TEXT			NOT NULL DEFAULT audit.get_actor(),
+
+	CONSTRAINT pk_customers				PRIMARY KEY (id),
+	CONSTRAINT chk_customers_email		CHECK (char_length(email) BETWEEN 3 AND 320 AND strpos(email, '@') > 1),
+	CONSTRAINT chk_customers_name		CHECK (char_length(name) BETWEEN 1 AND 200),
+	CONSTRAINT chk_customers_metadata	CHECK (jsonb_typeof(metadata) = 'object')
+);
+
+ALTER TABLE sales.customers OWNER TO contoso_owner;
+
+COMMENT ON TABLE sales.customers IS 'Customers that can place orders. Mutable; soft-deleted through is_active.';
+COMMENT ON COLUMN sales.customers.id IS 'Primary key, time-ordered UUID (uuidv7).';
+COMMENT ON COLUMN sales.customers.email IS 'Contact e-mail; unique among active customers, compared case-insensitively.';
+COMMENT ON COLUMN sales.customers.name IS 'Display name.';
+COMMENT ON COLUMN sales.customers.metadata IS 'Free-form attributes as a JSON object.';
+COMMENT ON COLUMN sales.customers.is_active IS 'FALSE once the customer is soft-deleted.';
+COMMENT ON COLUMN sales.customers.created_at IS 'Insert time.';
+COMMENT ON COLUMN sales.customers.created_by IS 'Inserting actor, from audit.get_actor().';
+COMMENT ON COLUMN sales.customers.updated_at IS 'Last update time, set by tr_customers_audit_columns.';
+COMMENT ON COLUMN sales.customers.updated_by IS 'Last updating actor, set by tr_customers_audit_columns.';
+COMMENT ON CONSTRAINT pk_customers ON sales.customers IS 'Primary key.';
+COMMENT ON CONSTRAINT chk_customers_email ON sales.customers IS 'E-mail is 3-320 characters with an @ after the first character.';
+COMMENT ON CONSTRAINT chk_customers_name ON sales.customers IS 'Name is 1-200 characters.';
+COMMENT ON CONSTRAINT chk_customers_metadata ON sales.customers IS 'Metadata is a JSON object.';
+
+-- ====================================================================================================
+-- Index:   idx_customers_email
+-- Purpose: Case-insensitive uniqueness of e-mail among active customers; serves lookups by lower(email).
+-- ====================================================================================================
+CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_email ON sales.customers (lower(email))
+WHERE
+	is_active;
+
+COMMENT ON INDEX sales.idx_customers_email
+	IS 'Unique lower(email) among active customers; serves lookups by e-mail.';
+
+-- ====================================================================================================
+-- Index:   idx_customers_metadata
+-- Purpose: Containment queries (metadata @> ...) on active customers.
+-- ====================================================================================================
+CREATE INDEX IF NOT EXISTS idx_customers_metadata ON sales.customers USING GIN (metadata jsonb_path_ops)
+WHERE
+	is_active;
+
+COMMENT ON INDEX sales.idx_customers_metadata
+	IS 'GIN (jsonb_path_ops) for metadata @> queries on active customers.';
+
+-- ====================================================================================================
+-- Trigger:  tr_customers_audit_columns
+-- Purpose:  Stamps updated_at and updated_by on every changed row.
+-- Usage:    BEFORE UPDATE on sales.customers, calls audit.set_audit_columns().
+-- ====================================================================================================
+CREATE OR REPLACE TRIGGER tr_customers_audit_columns
+	BEFORE UPDATE ON sales.customers
+	FOR EACH ROW
+	WHEN (OLD.* IS DISTINCT FROM NEW.*)
+	EXECUTE FUNCTION audit.set_audit_columns();
+
+COMMENT ON TRIGGER tr_customers_audit_columns ON sales.customers
+	IS 'Stamps updated_at and updated_by before a changed row is written.';
+
+-- ====================================================================================================
+-- Table:   sales.orders
+-- Purpose: Orders placed by customers.
+-- Columns:
+--      id           - Primary key (UUID, default uuidv7())
+--      customer_id  - Ordering customer (UUID, FK to sales.customers)
+--      status       - Order state (TEXT: pending, paid, shipped, cancelled; default pending)
+--      total        - Order total (NUMERIC(12,2), zero or more)
+--      metadata     - Free-form attributes (JSONB object, default '{}')
+--      is_active    - Soft-delete flag (BOOLEAN, default TRUE)
+--      created_at   - Insert time (TIMESTAMPTZ, default now())
+--      created_by   - Inserting actor (TEXT, default audit.get_actor())
+--      updated_at   - Last update time (TIMESTAMPTZ, set by trigger)
+--      updated_by   - Last updating actor (TEXT, set by trigger)
+-- Constraints:
+--      pk_orders           - Primary key on id
+--      fk_orders_customer  - customer_id references sales.customers (id), ON DELETE RESTRICT
+--      chk_orders_status   - status is one of the four states
+--      chk_orders_total    - total is zero or more
+--      chk_orders_metadata - metadata is a JSON object
+-- ====================================================================================================
+CREATE TABLE IF NOT EXISTS sales.orders (
+	id				UUID			NOT NULL DEFAULT uuidv7(),
+	customer_id		UUID			NOT NULL,
+	status			TEXT			NOT NULL DEFAULT 'pending',
+	total			NUMERIC(12, 2)	NOT NULL,
+	metadata		JSONB			NOT NULL DEFAULT '{}',
+	is_active		BOOLEAN			NOT NULL DEFAULT TRUE,
+	created_at		TIMESTAMPTZ		NOT NULL DEFAULT now(),
+	created_by		TEXT			NOT NULL DEFAULT audit.get_actor(),
+	updated_at		TIMESTAMPTZ		NOT NULL DEFAULT now(),
+	updated_by		TEXT			NOT NULL DEFAULT audit.get_actor(),
+
+	CONSTRAINT pk_orders			PRIMARY KEY (id),
+	CONSTRAINT fk_orders_customer	FOREIGN KEY (customer_id) REFERENCES sales.customers (id) ON DELETE RESTRICT,
+	CONSTRAINT chk_orders_status	CHECK (status IN ('pending', 'paid', 'shipped', 'cancelled')),
+	CONSTRAINT chk_orders_total		CHECK (total >= 0),
+	CONSTRAINT chk_orders_metadata	CHECK (jsonb_typeof(metadata) = 'object')
+);
+
+ALTER TABLE sales.orders OWNER TO contoso_owner;
+
+COMMENT ON TABLE sales.orders IS 'Orders placed by customers. Mutable; soft-deleted through is_active.';
+COMMENT ON COLUMN sales.orders.id IS 'Primary key, time-ordered UUID (uuidv7).';
+COMMENT ON COLUMN sales.orders.customer_id IS 'Ordering customer.';
+COMMENT ON COLUMN sales.orders.status IS 'Order state: pending, paid, shipped or cancelled.';
+COMMENT ON COLUMN sales.orders.total IS 'Order total in the order currency, zero or more.';
+COMMENT ON COLUMN sales.orders.metadata IS 'Free-form attributes as a JSON object.';
+COMMENT ON COLUMN sales.orders.is_active IS 'FALSE once the order is soft-deleted.';
+COMMENT ON COLUMN sales.orders.created_at IS 'Insert time.';
+COMMENT ON COLUMN sales.orders.created_by IS 'Inserting actor, from audit.get_actor().';
+COMMENT ON COLUMN sales.orders.updated_at IS 'Last update time, set by tr_orders_audit_columns.';
+COMMENT ON COLUMN sales.orders.updated_by IS 'Last updating actor, set by tr_orders_audit_columns.';
+COMMENT ON CONSTRAINT pk_orders ON sales.orders IS 'Primary key.';
+COMMENT ON CONSTRAINT fk_orders_customer ON sales.orders IS 'Every order belongs to an existing customer; customers with orders cannot be deleted.';
+COMMENT ON CONSTRAINT chk_orders_status ON sales.orders IS 'Status is pending, paid, shipped or cancelled.';
+COMMENT ON CONSTRAINT chk_orders_total ON sales.orders IS 'Totals are never negative.';
+COMMENT ON CONSTRAINT chk_orders_metadata ON sales.orders IS 'Metadata is a JSON object.';
+
+-- ====================================================================================================
+-- Index:   idx_orders_customer_id
+-- Purpose: Foreign-key index (PostgreSQL does not create one) and keyset pages of a customer's orders.
+-- ====================================================================================================
+CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON sales.orders (customer_id, id)
+WHERE
+	is_active;
+
+COMMENT ON INDEX sales.idx_orders_customer_id
+	IS 'Active orders by customer, ordered by id: serves the FK check and keyset pagination.';
+
+-- ====================================================================================================
+-- Trigger:  tr_orders_audit_columns
+-- Purpose:  Stamps updated_at and updated_by on every changed row.
+-- Usage:    BEFORE UPDATE on sales.orders, calls audit.set_audit_columns().
+-- ====================================================================================================
+CREATE OR REPLACE TRIGGER tr_orders_audit_columns
+	BEFORE UPDATE ON sales.orders
+	FOR EACH ROW
+	WHEN (OLD.* IS DISTINCT FROM NEW.*)
+	EXECUTE FUNCTION audit.set_audit_columns();
+
+COMMENT ON TRIGGER tr_orders_audit_columns ON sales.orders
+	IS 'Stamps updated_at and updated_by before a changed row is written.';

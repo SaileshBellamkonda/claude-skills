@@ -1,8 +1,8 @@
 # claude-skills
 
 A Claude Code plugin marketplace. Each plugin bundles skills: `dotnet` (C#, ASP.NET Core, EF Core, MSBuild, Razor),
-`node-ts` (TypeScript and Node.js tooling), `rust`, `workflow` (plan creation and execution) and `skill-tools` (skill
-authoring and linting). Installation and the plugin list for people: [README.md](README.md).
+`node-ts` (TypeScript and Node.js tooling), `rust`, `database` (PostgreSQL), `workflow` (plan creation and execution) and
+`skill-tools` (skill authoring and linting). Installation and the plugin list for people: [README.md](README.md).
 
 ## Layout
 

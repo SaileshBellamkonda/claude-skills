@@ -1,0 +1,155 @@
+-- query-function.pgsql - Read API: SECURITY DEFINER query functions with row-access auditing and keyset paging.
+-- Copy, drop .template, rename. Runs after schema-script.pgsql; safe to re-run.
+-- ====================================================================================================
+-- Sales Query Functions - Read API of the sales schema
+-- Purpose:        fn_get_order (single lookup) and fn_list_customer_orders (keyset page). Each records
+--                 the rows it returns through audit.sp_record_row_access before returning them.
+-- Version:        1.0.0
+-- Dependencies:   schema-script.pgsql (sales.orders), audit-foundation.pgsql (audit.sp_record_row_access)
+-- Last Updated:   2026-12-06
+-- ====================================================================================================
+
+-- ====================================================================================================
+-- Dependency Verification
+-- ====================================================================================================
+DO $$
+BEGIN
+	IF to_regclass('sales.orders') IS NULL THEN
+		RAISE EXCEPTION 'Table sales.orders must exist. Run schema-script.pgsql first.'
+			USING ERRCODE = 'undefined_table';
+	END IF;
+
+	IF to_regprocedure('audit.sp_record_row_access(text, text, jsonb[])') IS NULL THEN
+		RAISE EXCEPTION 'Procedure audit.sp_record_row_access must exist. Run audit-foundation.pgsql first.'
+			USING ERRCODE = 'undefined_function';
+	END IF;
+END
+$$;
+
+-- ====================================================================================================
+-- Function:   sales.fn_get_order
+-- Purpose:    Returns one order by id; inactive orders only when asked.
+-- Parameters:
+--      p_id                - Order id (UUID)
+--      p_include_inactive  - Also return a soft-deleted order (BOOLEAN, default FALSE)
+-- Returns:    TABLE of order columns; no row when the order does not exist or is filtered out.
+-- ====================================================================================================
+CREATE OR REPLACE FUNCTION sales.fn_get_order(
+	p_id				UUID,
+	p_include_inactive	BOOLEAN DEFAULT FALSE
+)
+RETURNS TABLE (
+	id			UUID,
+	customer_id	UUID,
+	status		TEXT,
+	total		NUMERIC,
+	is_active	BOOLEAN,
+	created_at	TIMESTAMPTZ,
+	updated_at	TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = sales, pg_temp
+AS $BODY$
+DECLARE
+	v_primary_keys	JSONB[];
+BEGIN
+	-- Output columns are PL/pgSQL variables: qualify every column reference with its alias.
+	SELECT array_agg(jsonb_build_object('id', o.id))
+	INTO v_primary_keys
+	FROM sales.orders AS o
+	WHERE o.id = p_id
+		AND (p_include_inactive OR o.is_active);
+
+	IF v_primary_keys IS NULL THEN
+		RETURN;
+	END IF;
+
+	CALL audit.sp_record_row_access('sales', 'orders', v_primary_keys);
+
+	RETURN QUERY
+	SELECT o.id, o.customer_id, o.status, o.total::NUMERIC, o.is_active, o.created_at, o.updated_at
+	FROM sales.orders AS o
+	WHERE o.id = p_id
+		AND (p_include_inactive OR o.is_active);
+END;
+$BODY$;
+
+ALTER FUNCTION sales.fn_get_order(UUID, BOOLEAN) OWNER TO contoso_owner;
+REVOKE ALL ON FUNCTION sales.fn_get_order(UUID, BOOLEAN) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sales.fn_get_order(UUID, BOOLEAN) TO contoso_app;
+
+COMMENT ON FUNCTION sales.fn_get_order(UUID, BOOLEAN)
+	IS 'Returns one order by id and records the access. Inactive orders only with p_include_inactive.';
+
+-- ====================================================================================================
+-- Function:   sales.fn_list_customer_orders
+-- Purpose:    Returns one page of a customer's active orders, oldest id first, using keyset paging.
+-- Parameters:
+--      p_customer_id  - Customer whose orders to list (UUID)
+--      p_after_id     - Last id of the previous page; NULL for the first page (UUID, default NULL)
+--      p_limit        - Page size, 1-500 (INTEGER, default 50)
+-- Returns:    TABLE of order columns, at most p_limit rows.
+-- ====================================================================================================
+CREATE OR REPLACE FUNCTION sales.fn_list_customer_orders(
+	p_customer_id	UUID,
+	p_after_id		UUID DEFAULT NULL,
+	p_limit			INTEGER DEFAULT 50
+)
+RETURNS TABLE (
+	id			UUID,
+	status		TEXT,
+	total		NUMERIC,
+	created_at	TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = sales, pg_temp
+AS $BODY$
+DECLARE
+	v_ids			UUID[];
+	v_primary_keys	JSONB[];
+BEGIN
+	IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 500 THEN
+		RAISE EXCEPTION 'p_limit must be between 1 and 500.'
+			USING ERRCODE = 'invalid_parameter_value',
+				DETAIL = format('p_limit = %s', p_limit);
+	END IF;
+
+	-- Keyset page: served by idx_orders_customer_id (customer_id, id) WHERE is_active.
+	SELECT array_agg(page.id ORDER BY page.id)
+	INTO v_ids
+	FROM (
+		SELECT o.id
+		FROM sales.orders AS o
+		WHERE o.customer_id = p_customer_id
+			AND o.is_active
+			AND (p_after_id IS NULL OR o.id > p_after_id)
+		ORDER BY o.id
+		LIMIT p_limit
+	) AS page;
+
+	IF v_ids IS NULL THEN
+		RETURN;
+	END IF;
+
+	SELECT array_agg(jsonb_build_object('id', k.id))
+	INTO v_primary_keys
+	FROM unnest(v_ids) AS k(id);
+
+	CALL audit.sp_record_row_access('sales', 'orders', v_primary_keys);
+
+	RETURN QUERY
+	SELECT o.id, o.status, o.total::NUMERIC, o.created_at
+	FROM sales.orders AS o
+	WHERE o.id = ANY (v_ids)
+	ORDER BY o.id;
+END;
+$BODY$;
+
+ALTER FUNCTION sales.fn_list_customer_orders(UUID, UUID, INTEGER) OWNER TO contoso_owner;
+REVOKE ALL ON FUNCTION sales.fn_list_customer_orders(UUID, UUID, INTEGER) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION sales.fn_list_customer_orders(UUID, UUID, INTEGER) TO contoso_app;
+
+COMMENT ON FUNCTION sales.fn_list_customer_orders(UUID, UUID, INTEGER)
+	IS 'Keyset page of a customer''s active orders (pass the last id as p_after_id); records the access.';

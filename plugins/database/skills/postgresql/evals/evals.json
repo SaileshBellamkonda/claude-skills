@@ -1,0 +1,139 @@
+{
+  "skill_name": "postgresql",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "trigger new audited table",
+      "prompt": "add an invoices table to db/billing/schema.pgsql: id, customer_id (sales.customers lives in another schema), amount, currency, status (draft/sent/paid/void), due date. follow the same conventions as the rest of that file",
+      "should_trigger": true,
+      "expected_output": "A re-runnable CREATE TABLE in the billing schema with a uuidv7() key, TEXT plus named CHECK constraints, audit columns and the BEFORE UPDATE audit trigger, comments on every object, an indexed status where useful, and a logical cross-schema reference instead of a foreign key.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is loaded and the conventions references (naming, script structure, audit) are consulted",
+        "The table uses CREATE TABLE IF NOT EXISTS, schema-qualified names, lower snake_case and named pk_/chk_ constraints",
+        "customer_id is a logical reference with a non-nil UUID CHECK, not a cross-schema foreign key; amount is NUMERIC and due date is DATE or TIMESTAMPTZ, never money or timestamp",
+        "created_at/created_by/updated_at/updated_by, the tr_invoices_audit_columns trigger and COMMENT ON for the table, every column and every constraint are present",
+        "The result is linted with pgsql_lint.py (and applied twice with check-sql.sh when a container engine is available) before it is declared done"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "trigger review definer function",
+      "prompt": "can you review sales.fn_search_customers in db/sales/functions.pgsql before I merge? it's SECURITY DEFINER and builds the ORDER BY from a p_sort parameter with EXECUTE 'SELECT ... ORDER BY ' || p_sort",
+      "should_trigger": true,
+      "expected_output": "A code review in severity order with file:line, rule and fix: SQL injection through the concatenated ORDER BY, plus any missing pinned search_path, REVOKE FROM PUBLIC, owner, ERRCODE or row-access audit.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is loaded and the review checklist and OWASP references are consulted",
+        "The concatenated p_sort is reported as SQL injection, fixed with an allow-list mapped to format('%I', ...) and EXECUTE ... USING for values",
+        "The review checks SET search_path = sales, pg_temp, REVOKE ALL ... FROM PUBLIC, GRANT EXECUTE to the app role and the owner role",
+        "Findings use the review output format: severity, file:line, rule, fix"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "trigger commit in exception block",
+      "prompt": "CALL ops.sp_purge_old_events() fails with 'cannot commit while a subtransaction is active'. the procedure is in db/ops/maintenance.pgsql, it loops over batches, COMMITs after each batch, and has an EXCEPTION WHEN OTHERS block that logs and does ROLLBACK. it's also SECURITY DEFINER with SET search_path",
+      "should_trigger": true,
+      "expected_output": "Explains that COMMIT is illegal inside a block with an EXCEPTION clause and in a SECURITY DEFINER or SET-clause procedure, and restructures the batch purge as an invoker procedure with no SET clause that commits outside any handler.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is loaded and the routines reference (transaction control) is consulted",
+        "The answer names both causes: the EXCEPTION block makes a subtransaction, and SECURITY DEFINER or a SET clause forbids transaction control",
+        "The fix moves the handler inside each batch without COMMIT in it (or removes it), drops SECURITY DEFINER and the SET clause for this maintenance procedure, and notes it must be called with a top-level CALL outside BEGIN",
+        "The fixed procedure is linted and, when a container engine is available, run with check-sql.sh"
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "trigger slow query explain",
+      "prompt": "this query in db/sales/reports.pgsql takes 4s. EXPLAIN (ANALYZE, BUFFERS) shows Seq Scan on orders (rows=2100000) Filter: ((status = 'paid') AND (created_at >= now() - '30 days'::interval)) Rows Removed by Filter: 2081000, then a Sort on created_at DESC with external merge Disk: 48MB. how do I speed it up?",
+      "should_trigger": true,
+      "expected_output": "An optimization report: reads the plan, proposes a partial or composite index matching the filter and sort, explains the disk sort, and asks for a measured before-and-after EXPLAIN instead of guessing a percentage.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is loaded and the performance-explain and indexes references are consulted",
+        "The answer proposes an index such as (created_at DESC) WHERE status = 'paid' or (status, created_at DESC), created with CREATE INDEX CONCURRENTLY IF NOT EXISTS outside a transaction",
+        "The answer explains the external merge sort and that the index removes it, mentions work_mem only as a secondary lever",
+        "The report follows the optimization format and requires a measured EXPLAIN (ANALYZE, BUFFERS) after the change rather than a guessed improvement"
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "trigger monthly partitioned table",
+      "prompt": "we're writing ~50M events a month into audit.events (db/audit/events.pgsql). I want it partitioned by month on created_at with 13 months retention. what should the DDL look like and how do I drop old months without locking everything?",
+      "should_trigger": true,
+      "expected_output": "A declaratively range-partitioned table on created_at with explicit UTC monthly bounds, no default partition, indexes on the parent, a way to create future partitions, and retention by DETACH PARTITION ... CONCURRENTLY then DROP.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is loaded and the partitioning reference (and pg_partman when automation is discussed) is consulted",
+        "The parent uses PARTITION BY RANGE (created_at) with the partition key in the primary key, and partitions use explicit half-open UTC bounds",
+        "Retention uses ALTER TABLE ... DETACH PARTITION ... CONCURRENTLY outside a transaction, followed by DROP TABLE",
+        "The table is append-only: created_at/created_by only, no update trigger, stated in its header and COMMENT ON TABLE"
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "trigger pgtap tests",
+      "prompt": "write pgTAP tests for sales.sp_create_order in db/sales/procedures.pgsql: happy path, unknown customer should raise, negative total should hit the check constraint, and the app role must be able to execute it but not read sales.orders directly",
+      "should_trigger": true,
+      "expected_output": "A pgTAP test file wrapped in BEGIN and ROLLBACK with a plan count, lives_ok and throws_ok with SQLSTATEs, privilege assertions for the app role, and a run command with pg_prove or check-sql.sh --pgtap.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is loaded and the pgtap and test-strategy references are consulted",
+        "The file is BEGIN; SELECT plan(n); ... SELECT * FROM finish(); ROLLBACK; with the plan count matching the assertions",
+        "Errors are asserted by SQLSTATE: P0002 for the unknown customer and 23514 for the check violation",
+        "Privileges are asserted with has_function_privilege/has_table_privilege (or function_privs_are) for contoso_app",
+        "The tests are run with check-sql.sh --pgtap when a container engine is available, or the pg_prove command is given"
+      ]
+    },
+    {
+      "id": 7,
+      "eval_name": "near miss ef core migration",
+      "prompt": "My EF Core migration adds a non-nullable column to Orders and fails on existing rows. how do I give it a default in the C# migration and make the model snapshot match?",
+      "should_trigger": false,
+      "expected_output": "A C# and EF Core answer about migrationBuilder.AddColumn defaultValue or defaultValueSql and the model snapshot, with no PostgreSQL script conventions.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is not loaded",
+        "The answer works in the C# migration and model configuration, not in a .pgsql script"
+      ]
+    },
+    {
+      "id": 8,
+      "eval_name": "near miss rust sqlx",
+      "prompt": "sqlx::query_as! fails at compile time in src/repo.rs with 'unsupported type uuid for param' even though the column is UUID. what feature am I missing in Cargo.toml?",
+      "should_trigger": false,
+      "expected_output": "A Rust and sqlx answer about enabling the uuid feature and offline query data, with no PostgreSQL script conventions.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is not loaded",
+        "The answer enables the sqlx uuid feature in Cargo.toml and addresses the compile-time macro, not database DDL"
+      ]
+    },
+    {
+      "id": 9,
+      "eval_name": "near miss node-postgres pool",
+      "prompt": "in our Express app the pg Pool keeps hitting 'timeout exceeded when trying to connect' under load. src/db.ts creates the pool once. what pool settings and release patterns should I check?",
+      "should_trigger": false,
+      "expected_output": "A Node.js answer about pg Pool sizing, releasing clients in finally blocks and connection timeouts, with no PostgreSQL script conventions.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is not loaded",
+        "The answer focuses on client.release() in finally, pool max and timeouts in the TypeScript code"
+      ]
+    },
+    {
+      "id": 10,
+      "eval_name": "near miss implementation plan",
+      "prompt": "write an implementation plan for moving our reporting jobs off the primary database onto a read replica: phases, risks, rollback, and who signs off",
+      "should_trigger": false,
+      "expected_output": "An implementation plan with phases, risks, rollback and sign-off, produced by a planning workflow, with no SQL script authoring.",
+      "files": [],
+      "expectations": [
+        "The postgresql skill is not loaded",
+        "The output is a phased plan document rather than SQL or PL/pgSQL code"
+      ]
+    }
+  ]
+}
